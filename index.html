@@ -106,7 +106,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 let S;
 const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
- bits:[],wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
+ bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
 let W,H,DPR,cx,cy,R, view={cx:0,cy:0,R:1};
 
@@ -177,11 +177,11 @@ const VOICE=[
  (t,n)=>tone(SCALE[10+(n*2)%4],{at:t,len:.1,vol:.016,type:'triangle'}),
  (t,n)=>tone(SCALE[9+(n*5)%7],{at:t,len:.07,vol:.018})];
 function beats(){
- if(!ac||ac.state!=='running')return;const now=ac.currentTime,quiet=['title','silence','end','fade','beyond','record'].includes(S.phase);
+ if(!ac||ac.state!=='running'||S.go<.5)return;const now=ac.currentTime,quiet=['title','silence','end','fade','beyond','record'].includes(S.phase);
  if(random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*(S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1),q:1.4});
  if(quiet)return;
  AGES.forEach((_,i)=>{if(!S.rings[i].vel)return;const per=2.9*.67**i;
-  let b=beatAt[i]||(beatAt[i]={t:now+.05,n:0});if(b.t<now-.3)b.t=now+.02;
+  let b=beatAt[i]||(beatAt[i]={t:now+.05,n:0});if(b.t<now-.3)b.t=now+.02+i*.07;
   while(b.t<now+.16){VOICE[i](b.t,b.n++);b.t+=per}});
 }
 setInterval(beats,55);
@@ -284,14 +284,16 @@ function give(){ // the hand opens and the ring takes over
 
 /* ---------- time ---------- */
 function step(dt){
- S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt;
- const i=S.age,k=(r)=>1-exp(-dt*r);
+ const i=S.age,k=(r)=>1-exp(-dt*r),no=S.pause>OVERRULED;
+ // S.go is how fast the world runs. a refusal stops it; it starts again just after someone else has allowed it
+ S.go=S.pause>OVERRULED-.35?lerp(S.go,0,k(16)):lerp(S.go,1,k(4));if(S.go<.004)S.go=0;
+ S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt*S.go;
  // pointer into world space; each age it answers you a little later
  if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
  else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
  let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
- if((S.phase==='rush'&&!S.asking)||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
- if(S.asking||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
+ if((S.phase==='rush'&&!S.asking&&!no)||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
+ if(S.asking||no||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
  if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
  S.idle=ptr.down?0:S.idle+dt;
  let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
@@ -320,7 +322,7 @@ function step(dt){
   if(L[4]&&S.said.length<=n){ // it waits for an answer, and the wait is measured
    if(!S.asking){S.asking=true;S.wait=0;ask(L[4]);tone(SCALE[8],{len:.5,vol:.05});tone(SCALE[10],{at:ac?ac.currentTime+.12:0,len:.7,vol:.045})}
    S.wait+=dt;S.t=0}
-  if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no seems to have worked
+  if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no has worked
    if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],'','Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
   else say(L[0],L[1],'',true);
   S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
@@ -354,7 +356,7 @@ function step(dt){
  if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
  S.shake=max(0,S.shake-dt*7);
  const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
- S.rings.forEach(r=>r.rot+=r.vel*dt*pace);
+ S.rings.forEach(r=>r.rot+=r.vel*dt*pace*S.go);
  S.sit.forEach(q=>q.t+=dt);
  S.links.forEach(l=>l.t=min(1,l.t+dt*3));
  S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
@@ -363,9 +365,9 @@ function step(dt){
  for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
  else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
-  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:.035+.05*S.heat*(i<1?1:.6));
+  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*S.go,S.go<.9?.08:.6);
   drone.f.frequency.setTargetAtTime(held?900:220+i*70,ac.currentTime,.8);
-  level(riser,rush?.012+S.n*.011:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?.3:.04);
+  level(riser,rush?(.012+S.n*.011)*S.go:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?S.go<.9?.08:.3:.04);
   riser.os.forEach((o,j)=>o.frequency.setTargetAtTime([146.83,220,293.66,440][j]*(rush?1.6**(S.n+S.t):4),ac.currentTime,.12))}
  ptr.hit=false;
 }
@@ -611,12 +613,13 @@ function restart(){$('ask').classList.remove('on');const el=$('record');el.class
 
 /* ---------- permission ---------- */
 const OVERRULED=2.8; // seconds "Someone else allowed it" stays
+const STILL=[2.5,1.8,1.2,.5]; // seconds the world stands still after your first no, your second, and so on
 // the button never moves. on the fourth ask it says something else
 function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
 function answer(ok){
  if(!S.asking||S.wait<.25)return;
  S.asking=false;S.said.push(S.wait);$('ask').classList.remove('on');ptr.down=ptr.space=false;
- if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=OVERRULED+1.2;tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
+ if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=OVERRULED+STILL[S.no-1];tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
 }
 
 /* ---------- skipping ahead ---------- */
