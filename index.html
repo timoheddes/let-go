@@ -31,9 +31,20 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #record i{display:block;height:9px;min-width:2px;background:var(--c)}
 #record li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #record p{margin:0;font-size:15px}
-#record div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+#record header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:-12px}
+#record #flip{font-size:15px;border-color:transparent;padding:0 12px;margin-right:-12px;text-decoration:underline;text-underline-offset:3px;visibility:hidden}
+#chart{position:relative;flex:none}
+#rows span{transition:opacity .7s}#rows i{transform-origin:0 0}
+.sum #rows span{opacity:0}.sum #rows i{transition:transform 1.7s cubic-bezier(.6,0,.2,1)}
+#steps{position:absolute;inset:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 30px auto 30px;gap:4px 12px;align-content:center;font-size:16px;opacity:0;pointer-events:none}
+#steps dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#steps dt:nth-of-type(2),#steps #count{margin-top:20px}
+#steps b{grid-column:1/-1;height:30px;width:100%;transform-origin:0 0}
+#its{background:currentColor}
+.grow #steps{opacity:1}.grow #rows{visibility:hidden}
+#record div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 #record small{font-size:15px;opacity:.8}
-@media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record li{line-height:1.42;font-size:14px}}
+@media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
 </style>
 </head>
 <body>
@@ -41,7 +52,8 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
-<h2 id="tally"></h2><p>How long each age lasted</p><ol id="rows"></ol><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
+<h2 id="tally"></h2><header><p id="measure"></p><button id="flip"></button></header>
+<div id="chart"><ol id="rows"></ol><dl id="steps"><dt>Everything we did</dt><dd>9 steps</dd><b id="ours"></b><dt>What it did next</dt><dd id="count"></dd><b id="its"></b></dl></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
 </section>
 <script>
 {
@@ -76,6 +88,8 @@ const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 const BEYOND=[[3.6,'tomorrow','It made a better one.','',1],[2.7,'the day after','That one made a better one.','',1],[1.7,'','And that one.','',1],[1.1,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
  [5.5,'next year','','It stopped explaining.',.35],[8,'100 years from now','It turned off the lights.','They were for us.',.4],[8,'10,000 years from now','There was a fire in here somewhere.','',.45],[15,'400,000 years from now','There is a shape it still makes.','It does not know why.',.35]];
+// how long the line after each age stays, in seconds. early ones need time to sink in
+const LINGER=[5,4.6,4.3,4.1,3.2,2.2,1.5,.35,.35];
 const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger each generation is than the last
 
 /* ---------- state ---------- */
@@ -93,7 +107,7 @@ function size(){
 function layout(snap){
  const rec=S&&S.phase==='record', n=$('record').style;
  if(rec&&W>760){view={R:min(W*.25,H*.44),cx:W*.29,cy:H/2};n.left=W*.58+'px';n.right=max(24,W*.06)+'px';n.top=0;n.bottom=0}
- else if(rec){const r=min(W*.42,(H-475)*.47,190);view={R:max(70,r),cx:W/2,cy:max(70,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
+ else if(rec){const r=min(W*.42,(H-520)*.47,190);view={R:max(56,r),cx:W/2,cy:max(56,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
  else view={R:min(W*.48,(H-175)/2),cx:W/2,cy:(H-150)/2};
  if(snap)({cx,cy,R}=view);
 }
@@ -276,7 +290,7 @@ function step(dt){
   if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
   if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>(i>7?.5:max(.7,2.1*.84**i)))give()}
  else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
-  if(S.t>(i>6?.35:3.1*.84**i)){if(i<8)begin(i+1);else{S.phase='rush';S.n=0;S.t=0}}}
+  if(S.t>LINGER[i]){if(i<8)begin(i+1);else{S.phase='rush';S.n=0;S.t=0}}}
  else if(S.phase==='rush'){
   const n=S.n,len=1.75*.79**n,L=LAST[n];zoom=1;bg=mix('#eff1f2','#ffffff',n/6);say(L[0],L[1],'',true);
   S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
@@ -298,7 +312,7 @@ function step(dt){
  else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
   S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Nothing stopped.':'');if(S.t>9)leave()}
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
- else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
+ else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
@@ -495,32 +509,75 @@ function finish(){
 }
 
 /* ---------- the record ---------- */
+const HUES=['#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'];
+const COUNT=13, DOUBLINGS=40; // seconds the second bar grows for, and how many times it doubles
+// first how long our nine ages took, then the same nine as one bar beside everything after
+function chart(st){
+ const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
+ el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
+ $('measure').textContent=st>1?'How many steps each took':'How long each age lasted';
+ $('flip').textContent=st>1?'Our nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
+ if(st<2){$('rest').textContent=S.restText;$('rest').style.visibility=''}
+ if(st===0)bars.forEach(b=>b.style.transform='');
+ if(st===1){const box=$('chart').getBoundingClientRect(),to=$('ours').getBoundingClientRect();bars.forEach((b,i)=>{const f=b.getBoundingClientRect();b.style.transform=`translate(${box.left+box.width*i/9-f.left}px,${to.top-f.top}px) scale(${box.width/9/f.width},${to.height/f.height})`})}
+ if(st>1){C.t=st===3?COUNT:0;$('rest').style.visibility=st===2?'hidden':'';grow()}
+}
+function grow(){
+ const C=S.chart,n=2**(DOUBLINGS*clamp(C.t/COUNT)**2.2),top=max(9,n),w=$('chart').clientWidth||1;
+ $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
+ $('count').textContent=floor(n).toLocaleString('en')+(n<2?' step':' steps');
+ const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
+ if(C.t>=COUNT){C.st=3;S.seen=true;$('flip').textContent='Our nine ages';$('flip').style.visibility='visible';
+  $('rest').style.visibility='';$('rest').textContent='This is a guess: that each step keeps making the next one easier. Our bar is drawn one pixel wide, so you can still find it.'}
+}
+function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;
+ if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
+function chartTap(){const C=S.chart;if(!C||S.t<1.5)return;if(C.st===0&&!S.seen)chart(calm?3:1);else if(C.st===2)C.t=COUNT}
 function record(){
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t),nf=n=>n.toLocaleString('en');
  $('tally').textContent=`Your hand made ${nf(S.hand)} marks. ${nf(S.auto)} made themselves.`;
- $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${[ '#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'][i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
- $('rest').textContent=`The seven steps after that took ${S.rushTime.toFixed(1)} seconds together. 400,000 years later, one of your marks is still being made.`;
- el.style.display='flex';layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
+ $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${HUES[i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
+ S.restText=`The seven steps after that took ${S.rushTime.toFixed(1)} seconds together. 400,000 years later, one of your marks is still being made.`;
+ $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
 function restart(){const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Press and hold the ember.');layout();cv.focus({preventScroll:true})}
 
+/* ---------- skipping ahead ---------- */
+// near the end nothing needs the player, so a tap moves on to the next line
+function beat(){const t=S.t,at=(...a)=>S.phase+S.seg+':'+a.filter(x=>t>x).length;
+ return S.phase==='silence'?at(3,10.5):S.phase==='end'?at(1.4,4.4):S.phase==='fade'?at(2.4,5):S.phase==='beyond'?S.seg===NIGHT?at(4):S.seg===SHAPE?at(2,8.5):at():''}
+function tap(x,y){
+ if(S.phase==='record'){chartTap();return}
+ const b=beat();if(!b||S.skip||(S.phase==='end'&&S.ending==='held'))return;
+ if(S.phase==='silence'&&(ptr.kbd||S.hold>.02||hypot(x-cx,y-cy)<R*.42))return; // pressing the fire is a choice, not a skip
+ if(S.phase==='beyond'&&S.seg<HUSH&&(S.seg>2||(S.seg===2&&S.t>.7))){S.seg=S.base=HUSH;S.t=0;return} // land in the grey instead of flashing faster
+ if(performance.now()-S.beatAt<(b==='silence0:2'?2000:700))return; // a stray double tap must not decide the ending
+ S.skip=b;
+}
+function advance(dt){
+ for(let k=S.skip?(S.phase==='beyond'&&S.seg<2?4:9):1;k>0;k--){step(dt);const b=beat();if(b!==S.beat){S.beat=b;S.beatAt=performance.now();if(S.skip){S.skip='';break}}}
+}
+
 /* ---------- hands ---------- */
+let pressed=0;
 const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false};
-cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pressed=performance.now();wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake()}});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
+$('record').addEventListener('click',e=>{if(!e.target.closest('button'))chartTap()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();wake();ptr.kbd=ptr.space=true});
-addEventListener('keyup',e=>{if(e.code==='Space'){ptr.space=false;if(ptr.kbd)ptr.down=false}});
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
+addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){ptr.space=false;if(ptr.kbd)ptr.down=false;if(performance.now()-pressed<350)tap(0,0)}});
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 $('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
 $('again').onclick=restart;
+$('flip').onclick=()=>chart(S.chart.st>1?0:3);
 addEventListener('resize',size);
 
 S=fresh();size();grain();
 let last=performance.now();
-const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;step(dt);paint();requestAnimationFrame(frame)};
+const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();requestAnimationFrame(frame)};
 requestAnimationFrame(frame);
 }
 </script>

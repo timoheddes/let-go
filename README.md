@@ -23,7 +23,10 @@ If you want to change something, start here:
 | The ages: names, dates, words, colours | `AGES` |
 | The steps after AI | `LAST` |
 | The epilogue script and its timing | `BEYOND` |
+| How long the line after each age stays | `LINGER` |
 | What the player does in each age | `WORK` |
+| Tapping to skip near the end | `tap` |
+| The final chart and what it turns into | `chart`, `grow` |
 | How each ring is drawn | `DRAW` |
 | The sound of each age | `VOICE` |
 
