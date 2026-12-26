@@ -375,8 +375,9 @@ const WORK=[
   const l=S.ink;
   if(!S.asked){if(ptr.hit&&!l.length)tone(880,{len:1,vol:.08});
    if(ptr.down){const q=l[l.length-1],d=q?hypot(ptr.wx-q[0],ptr.wy-q[1]):1;if(d>.006){if(q)S.own+=d;l.push([ptr.wx,ptr.wy]);if(random()<.4)hiss(rnd(1500,1100),{len:.07,vol:.035,q:1,room:.3})}S.since+=dt}
-   if(S.own>.5||S.since>1||(l.length&&!ptr.down)||S.t>4)S.asked=true}
-  if(!S.asked){if(S.t>told())say(AGES[8].when,'Ask.','Start a line.')}
+   // it waits for a real line. a tap, or a hand that only rests there, is not one yet
+   if(S.own>.5||(S.own>.15&&(!ptr.down||S.since>1.4)))S.asked=true;else if(!ptr.down&&l.length){l.length=0;S.own=S.since=0}}
+  if(!S.asked){if(S.t>told())say(AGES[8].when,'Ask.',S.t>told()+5&&!l.length?'Press and draw a line.':'Start a line.')}
   else{say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;{const q=clamp((S.p-.6)/.4);copy(floor(230*(exp(q*4)-1)/(exp(4)-1)))}}
  }];
 // AI writes with the player's own strokes, everywhere
@@ -433,6 +434,7 @@ function step(dt){
  let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
  if(S.phase==='rush'&&!S.asking&&!no){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
  if(i===8&&S.asked&&S.ink.length&&['play','give','after'].includes(S.phase)){[tx,ty]=S.ink[S.ink.length-1];f=16} // it takes the pointer along
+ else if(i===8&&S.phase==='play'&&ptr.down)f=30; // but while the line is yours, it is right under your hand
  if(S.asking||no||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
  if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
  S.idle=ptr.down?0:S.idle+dt;
