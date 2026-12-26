@@ -20,6 +20,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:no
 #line{font-size:19px;min-height:27px}
 .machine #verb{font-weight:500;letter-spacing:-.02em}
 .fast #words p{transition:none}
+.dawn #words p{transition:opacity 1.8s}
 button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px;cursor:pointer}
 button:hover{background:var(--ink);color:var(--paper,#0d0908)}
 button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
@@ -28,7 +29,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 @media(max-width:600px){#words:has(#ask.on) #verb{font-size:28px;min-height:0}}
 #ask button{width:148px;padding:0 8px;font-size:17px}
 #yes{background:var(--ink);color:var(--paper);border-color:var(--ink)}#yes:hover{opacity:.82}
-#mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px}
+#mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px;transition:opacity 1.8s}.dawn #mute:not(:focus-visible){opacity:0}
 #record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
@@ -53,9 +54,9 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 @media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
 </style>
 </head>
-<body>
+<body class="dawn">
 <canvas id="c" tabindex="0" role="application" aria-label="Let go, an abstract game around a fire. Press and hold with a pointer, or hold the space bar."></canvas>
-<div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
+<div id="words" aria-live="polite"><p id="date"></p><p id="verb" style="opacity:0"></p><p id="line" style="opacity:0"></p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p><button id="flip"></button></header>
@@ -104,7 +105,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -123,7 +124,8 @@ function layout(snap){
 }
 
 /* ---------- words ---------- */
-let said='',modern=false,turning=false;
+let said='',modern=false,turning=false,hint='Press and hold the ember. Best with sound.';
+const FLARE=2.6; // seconds into the dark before the ember lights up
 // fireside or modern lettering. it changes only once the old words have faded, so call it before say()
 function face(m,now){
  if(m===modern&&!now)return;modern=m;turning=!now;
@@ -307,10 +309,15 @@ function step(dt){
  S.idle=ptr.down?0:S.idle+dt;
  let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
 
- if(S.phase==='title'){zoom=3.6;const on=ptr.down&&hypot(S.cur.x,S.cur.y)<.27;S.glow=clamp(S.glow+(on?dt/3.8:-dt/3));S.heat=lerp(.16,.42,S.glow);
+ if(S.phase==='title'){zoom=3.6;
+  // it opens in the dark: the ember first, then what it lights, then the words. a hand on the screen hurries it along
+  const was=S.dawn;S.dawn+=dt*(ptr.down?4:1);const past=t=>was<t&&S.dawn>=t;
+  if(past(FLARE)){tone(SCALE[0],{len:3,vol:.07,type:'triangle',room:1.2});hiss(520,{len:1.6,vol:.06,q:.7,room:1});if(!calm)for(let n=0;n<7;n++)S.bits.push({x:rnd(.025,-.025),y:.01,vx:rnd(.05,-.05),vy:rnd(-.05,-.15),l:rnd(1.6,.8),c:'#f2a03d',s:rnd(.003,.0012)})}
+  say('',S.dawn>4.2?'Let go':'',S.dawn>6?hint:'');if(past(6))document.body.classList.remove('dawn');
+  const on=ptr.down&&hypot(S.cur.x,S.cur.y)<.27;S.glow=clamp(S.glow+(on?dt/3.8:-dt/3));S.heat=lerp(.16,.42,S.glow);
   if(on&&(S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.glow,q:.7,room:1})}
   if(on&&random()<dt*(4+10*S.glow))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.glow*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)});
-  if(S.glow>=1){S.lastT=S.clock=S.hold=0;tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});begin(0)}}
+  if(S.glow>=1){S.lastT=S.clock=S.hold=0;tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});document.body.classList.remove('dawn');begin(0)}}
  else if(S.phase==='play'){WORK[i](dt);
   if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5||i===6;S.held=ptr.down?(S.held||0)+dt:0;
    if(i===6)S.sub=S.t>1.4&&!S.links.length?'Tap once.':''; // one is enough, it grows from there
@@ -460,7 +467,7 @@ function coal(w,e){ // one ember: charred skin, heat showing through
 }
 function flame(h){ // ash, one ember, then three cut-paper tongues leaning with the wind
  const start=S.phase==='title',t=S.clock+S.t*(start||S.phase==='record'?1:0),lean=-cos(S.wind.a)*S.wind.s*.05,sc=.028+.062*h;
- const up=start?ease(clamp((S.glow-.38)/.62)):clamp(h/.24),glow=start?clamp(.42+.5*S.glow+(calm?0:.09*sin(t*1.9))):clamp(h*4);
+ const up=start?ease(clamp((S.glow-.38)/.62)):clamp(h/.24),glow=start?clamp((.42+.5*S.glow+(calm?0:.09*sin(t*1.9)))*ease(clamp((S.dawn-.8)/2))+.4*sin(PI*clamp((S.dawn-FLARE)/2.4))):clamp(h*4);
  g.save();g.translate(0,.028);
  if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
  if(up>0||!start){g.globalAlpha=start?up:1;g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}g.globalAlpha=1}
@@ -529,7 +536,12 @@ function grain(){const c=document.createElement('canvas');c.width=c.height=220;c
 function paint(){
  g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=1;g.fillStyle=S.bg;g.fillRect(0,0,W,H);
  const after=S.phase==='beyond';if(after){paintBeyond();if(S.depth<4)disc(STEP**-S.depth);paintAfter()}else disc(1);
- finish();
+ finish();if(S.phase==='title'&&S.dawn<8)darkness();
+}
+// the light of the ember, spreading outwards from it
+function darkness(){
+ const seen=ease(clamp((S.dawn-.8)/2.2)),far=ease(clamp((S.dawn-FLARE)/5.2)),q=g.createRadialGradient(cx,cy,0,cx,cy,R*lerp(.16,2.6,far));
+ q.addColorStop(0,`rgba(0,0,0,${1-seen})`);q.addColorStop(.35,`rgba(0,0,0,${1-seen*lerp(.75,1,far)})`);q.addColorStop(1,`rgba(0,0,0,${1-far})`);g.fillStyle=q;g.fillRect(0,0,W,H);
 }
 function disc(shrink){
  const z=R*S.zoom*shrink,sh=calm?0:S.shake*4;g.save();g.translate(cx+rnd(sh,-sh)*.5,cy+rnd(sh,-sh)*.5);g.scale(z,z);g.lineCap='round';g.lineJoin='round';
@@ -622,7 +634,7 @@ function record(){
  S.restText=`It asked four times. You thought for ${q.join(', ')} and ${last} seconds. ${S.no?`You said no ${['','once','twice','three times','four times'][S.no]}. `:''}Then it stopped asking.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);said='';say('','Let go','Something is still warm. Press and hold it.');layout();cv.focus({preventScroll:true})}
+function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);said='';hint='Something is still warm. Press and hold it.';document.body.classList.add('dawn');document.body.classList.remove('fast');for(const id of['date','verb','line']){$(id).textContent='';$(id).style.opacity=0}layout();cv.focus({preventScroll:true})}
 
 /* ---------- permission ---------- */
 const OVERRULED=2.8; // seconds "Someone else allowed it" stays
