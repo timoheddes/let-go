@@ -306,6 +306,7 @@ function strike(m){
  if(done){const f=1318*2**(n/22);tone(f,{len:.5,vol:.045,type:'triangle',to:f*.985,room:1.3});tone(f*2.76,{len:.22,vol:.018,room:1.3})}
  for(let k=0;k<(done?4:2);k++)hiss(rnd(5200,3400),{at:T+.17+k*rnd(.09,.05),len:.018,vol:rnd(.12,.05),q:7,room:.6}); // splinters landing
 }
+const REACH=.65, REPLY=1.15; // seconds until your line reaches the other side, and until the answer is back
 const WORK=[
  dt=>{ // keep the ember alive; stand between it and the wind
   const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
@@ -359,10 +360,12 @@ const WORK=[
   S.p=(n+1)/8;const T=ac?ac.currentTime:0;hiss(4600,{len:.014,vol:n?.35:.5,q:.9,room:n?.2:1.1});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4}); // a click, clearest the first time
   if(n)tone(SCALE[7+n%7],{len:.13,vol:.06,type:'square'});for(let k=1;k<min(18,2**n);k++)hiss(rnd(6200,3800),{at:T+k*2**n*.0016/min(18,2**n)+.02,len:.008,vol:.09,q:3,room:.2}); // relays
  },
- dt=>{ // the first link is yours
-  const L=S.links,add=a=>{L.push({a,b:a+rnd(PI*1.5,.5),t:0,k:rnd(.75,.1)});if(L.length%6===1)tone(SCALE[8+L.length%7],{len:.4,vol:.035})};
-  if(ptr.hit||(ptr.down&&L.length<4))add(atan2(ptr.wy,ptr.wx));
-  if(L.length){S.grow=(S.grow||1)*exp(dt*2);while(L.length<min(150,S.grow*2))add(rnd(TAU))}
+ dt=>{ // the first link is yours. it crosses the whole circle, someone answers, and after that there is no telling them apart
+  const L=S.links,add=(a,o)=>{L.push({a,b:a+rnd(PI*1.5,.5),t:0,k:rnd(.75,.1),...o});if(L.length>1&&L.length%4===1)tone(SCALE[8+floor(rnd(7))],{len:.22,vol:.03})};
+  if(ptr.hit){const a=atan2(ptr.wy,ptr.wx);if(L.length)add(a);else{add(a,{b:a+PI*.93,k:.35,v:1/REACH});tone(587,{len:.9,vol:.07,room:1.3})}}
+  const f=L[0];if(f){const was=f.w||0;f.w=was+dt;const past=t=>was<t&&f.w>=t;
+   if(past(REACH))tone(880,{len:.9,vol:.07,room:1.6});if(past(REPLY)){tone(880,{len:.6,vol:.05,room:1});tone(1174.66,{len:.8,vol:.05,room:1.3})}
+   if(f.w>REPLY+.15){S.grow=(S.grow||1)*exp(dt*3.2);while(L.length<min(150,S.grow*2))add(rnd(TAU))}}
   S.p=L.length/150;
  },
  dt=>{ // it only wants your eyes
@@ -478,7 +481,7 @@ function step(dt){
  const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
  S.rings.forEach(r=>r.rot+=r.vel*dt*pace*S.go);
  S.sit.forEach(q=>q.t+=dt);
- S.links.forEach(l=>l.t=min(1,l.t+dt*3));
+ S.links.forEach(l=>l.t=min(1,l.t+dt*(l.v||3)));
  S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
  S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*(.05+.07*S.soot);
  if(S.ending==='out'&&S.phase==='end'&&S.t<3&&random()<.3)S.bits.push({x:rnd(.004,-.004),y:-.03,vx:rnd(.01,-.01),vy:-.1,l:1.4,c:'#9aa0a6',s:.004});
@@ -674,7 +677,16 @@ function disc(shrink){
  if(S.white>.01&&top>=0){g.globalAlpha=S.white*.86;g.fillStyle='#fff';g.beginPath();g.arc(0,0,EDGE[top+1]*1.02,0,TAU);g.fill();g.globalAlpha=1}
  // links reach across everything that came before
  if(S.links.length){g.save();g.rotate(S.rings[6].rot);g.globalAlpha=(S.age>6?.2:.5)*(S.ending==='held'?.5:1);
-  const web=()=>{g.strokeStyle='#dcebfa';g.lineWidth=.0022;const m=mid(6);for(const l of S.links){const[x,y]=P(l.a,m),[u,v]=P(l.b,m),t=ease(l.t),qx=(x+u)/2*l.k,qy=(y+v)/2*l.k;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(lerp(x,qx,t),lerp(y,qy,t),(1-t)*(1-t)*x+2*t*(1-t)*qx+t*t*u,(1-t)*(1-t)*y+2*t*(1-t)*qy+t*t*v);g.stroke()}};
+  const m=mid(6),many=clamp((S.links.length-12)/90),yours=mix('#ff8a45','#dcebfa',many),
+   bend=(l,t)=>{const[x,y]=P(l.a,m),[u,v]=P(l.b,m),qx=(x+u)/2*l.k,qy=(y+v)/2*l.k;return[(1-t)*(1-t)*x+2*t*(1-t)*qx+t*t*u,(1-t)*(1-t)*y+2*t*(1-t)*qy+t*t*v,lerp(x,qx,t),lerp(y,qy,t)]},
+   dot=([x,y],r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
+  if(S.age===6&&many<1){const al=g.globalAlpha;g.globalAlpha=.66*(1-many)*ease(clamp(S.links[0].w*4));g.fillStyle='#0d1a38';g.beginPath();g.arc(0,0,EDGE[6]*1.003,0,TAU);g.fill();g.globalAlpha=al} // the rest steps back, so there is only this one line
+  const web=()=>{S.links.forEach((l,n)=>{const p=P(l.a,m),e=bend(l,ease(l.t));if(!n)return;g.strokeStyle='#dcebfa';g.lineWidth=.0022;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);g.stroke();dot(p,.0055,'#fff');if(l.t===1)dot(e,.0055,'#fff')});
+   // yours, still easy to find
+   const l=S.links[0],p=P(l.a,m),e=bend(l,ease(l.t)),al=g.globalAlpha;if(S.age===6)g.globalAlpha=lerp(1,al,many);g.strokeStyle=yours;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);if(S.age===6&&many<1){const q=g.globalAlpha;g.globalAlpha=.28*(1-many);g.lineWidth=.03;g.stroke();g.globalAlpha=q}g.lineWidth=lerp(.0095,.0022,many);g.stroke();dot(p,lerp(.017,.0055,many),yours);dot(e,lerp(l.t===1?.017:.01,.0055,many),l.t===1?'#fff':yours);
+   if(S.age===6&&many<1){const back=(l.w-REACH)/(REPLY-REACH);if(back>0&&back<1)dot(bend(l,1-ease(back)),.012,'#fff');
+    for(const[q,t]of[[p,l.w],[e,l.w-REACH],[p,l.w-REPLY]]){const o=t/.7;if(o<=0||o>=1)continue;g.globalAlpha=(1-o)*.9;g.strokeStyle='#fff';g.lineWidth=.004;g.beginPath();g.arc(q[0],q[1],.018+.09*Math.sqrt(o),0,TAU);g.stroke()}}
+   g.globalAlpha=al};
   if(S.age>6)stamp(S.web??=layer(1,1.2,web));else web();g.restore();g.globalAlpha=1}
  // rewriting: the same rings, without the hand in them
  S.rings.forEach((r,i)=>{if(r.over>=1&&!r.kept){r.kept=true;S.clean??=layer(1.02,1.2,()=>{});on(S.clean,()=>perfect(i,TAU))}
