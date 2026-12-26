@@ -22,6 +22,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:no
 button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px;cursor:pointer}
 button:hover{background:var(--ink);color:var(--paper,#0d0908)}
 button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
+#ask{position:absolute;inset:auto 0 0;display:none;justify-content:center;gap:12px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+#ask.on{display:flex;pointer-events:auto}
+@media(max-width:600px){#words:has(#ask.on) #verb{font-size:31px;min-height:0}}
+#ask button{width:148px;padding:0 8px;font-size:17px}
+#yes{background:var(--ink);color:var(--paper);border-color:var(--ink)}#yes:hover{opacity:.82}
 #mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px}
 #record{position:fixed;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
@@ -49,7 +54,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 </head>
 <body>
 <canvas id="c" tabindex="0" role="application" aria-label="Let go, an abstract game around a fire. Press and hold with a pointer, or hold the space bar."></canvas>
-<div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p></div>
+<div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally"></h2><header><p id="measure"></p><button id="flip"></button></header>
@@ -79,8 +84,10 @@ const AGES=[
  {name:'Networks',when:'35 years ago',verb:'Connect.',give:'It will find them for you.',after:'No one was far away.',fill:'#a4caec',mark:'#17379c',bg:'#c6d3e0'},
  {name:'Phones',when:'20 years ago',verb:'Look.',give:'It knows what you like.',after:'',fill:'#f4b6c3',mark:'#bd1c4b',bg:'#e2e6eb'},
  {name:'AI',when:'4 years ago',verb:'Ask.',give:'It learned from your hand.',after:'',fill:'#e4e8ea',mark:'#6d7681',bg:'#eff1f2'}];
-// after AI nothing waits for you. ring: which old age gets rewritten
-const LAST=[['last year','Let it write.',3],['last spring','Let it count.',5],['last month','Let it answer them.',6],['last week','Let it build.',4],['yesterday','Let it grow.',2],['this morning','Let it make the tools.',1],['just now','Let it decide.',0]];
+// after AI it asks first, four times, each time for more. then it only reports what it did.
+// [when, words, which old age gets rewritten, how long the rewriting takes, the yes button]
+const LAST=[['last year','It wants to write.',3,1.5,'Allow'],['last spring','It wants to count.',5,1.3,'Allow'],['last month','It wants to answer for you.',6,1.1,'Allow'],['last week','It wants to build what it needs.',4,1,'Always allow'],
+ ['yesterday','It grew the food.',2,1.1],['this morning','It made the tools.',1,.9],['just now','It decided.',0,.75]];
 const Q=.78, EDGE=[.07]; for(let i=0,w=.21;i<16;i++,w*=Q)EDGE.push(EDGE[i]+w);
 const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 
@@ -94,7 +101,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,sit:[],hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],hand:0,auto:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -275,8 +282,8 @@ function step(dt){
  if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
  else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
  let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
- if(S.phase==='rush'||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
- if(['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
+ if((S.phase==='rush'&&!S.asking)||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
+ if(S.asking||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
  if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
  S.idle=ptr.down?0:S.idle+dt;
  let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
@@ -294,10 +301,14 @@ function step(dt){
  else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
   if(S.t>LINGER[i]){if(i<8)begin(i+1);else{S.phase='rush';S.n=0;S.t=0}}}
  else if(S.phase==='rush'){
-  const n=S.n,len=1.75*.79**n,L=LAST[n];zoom=1;bg=mix('#eff1f2','#ffffff',n/6);say(L[0],L[1],'',true);
+  const n=S.n,L=LAST[n],len=L[3];zoom=1;bg=mix('#eff1f2','#ffffff',n/6);
+  if(L[4]&&S.said.length<=n){ // it waits for an answer, and the wait is measured
+   if(!S.asking){S.asking=true;S.wait=0;ask(L[4]);tone(SCALE[8],{len:.5,vol:.05});tone(SCALE[10],{at:ac?ac.currentTime+.12:0,len:.7,vol:.045})}
+   S.wait+=dt;S.t=0}
+  if(S.pause>0){S.pause-=dt;S.t=0;say(L[0],'','Someone else allowed it.',true)}else say(L[0],L[1],'',true);
   S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
   if(S.t>=len){S.rings[L[2]].over=1;if(n===2)S.rings[7].over=1;S.n++;S.t=0;tone(SCALE[8+n],{len:.5,vol:.07});
-   if(S.n===LAST.length){S.rushTime=S.clock-S.lastT;S.rings[8].over=S.rings[0].over=1;S.phase='silence';S.heat=.42;S.gone=0;S.hold=0;say('','','',true);ptr.down=false}}}
+   if(S.n===LAST.length){S.rings[8].over=S.rings[0].over=1;S.phase='silence';S.heat=.42;S.gone=0;S.hold=0;say('','','',true);ptr.down=false}}}
  else if(S.phase==='silence'){
   zoom=1;bg='#ffffff';const hot=ptr.down&&hypot(S.cur.x,S.cur.y)*S.zoom<.34;
   S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));
@@ -564,10 +575,20 @@ function record(){
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t),nf=n=>n.toLocaleString('en');
  $('tally').textContent=`Your hand made ${nf(S.hand)} marks. ${nf(S.auto)} made themselves.`;
  $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${HUES[i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
- S.restText=`The seven steps after that took ${S.rushTime.toFixed(1)} seconds together. 400,000 years later, one of your marks is still being made.`;
+ const q=S.said.map(x=>x.toFixed(1)),last=q.pop();
+ S.restText=`It asked four times. You thought for ${q.join(', ')} and ${last} seconds. ${S.no?`You said no ${['','once','twice','three times','four times'][S.no]}. `:''}Then it stopped asking.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-function restart(){const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Something is still warm. Press and hold it.');layout();cv.focus({preventScroll:true})}
+function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Something is still warm. Press and hold it.');layout();cv.focus({preventScroll:true})}
+
+/* ---------- permission ---------- */
+// the button never moves. on the fourth ask it says something else
+function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
+function answer(ok){
+ if(!S.asking||S.wait<.25)return;
+ S.asking=false;S.said.push(S.wait);$('ask').classList.remove('on');ptr.down=ptr.space=false;
+ if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=1.9;tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
+}
 
 /* ---------- skipping ahead ---------- */
 // near the end nothing needs the player, so a tap moves on to the next line
@@ -593,12 +614,12 @@ cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
 $('record').addEventListener('click',e=>{if(!e.target.closest('button'))chartTap()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(S.asking){if(!e.repeat)answer(true);return}if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){ptr.space=false;if(ptr.kbd)ptr.down=false;if(performance.now()-pressed<350)tap(0,0)}});
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 $('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
-$('again').onclick=restart;
+$('again').onclick=restart;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 $('flip').onclick=()=>chart(S.chart.st>1?0:3);
 addEventListener('resize',size);
 

@@ -21,7 +21,7 @@ If you want to change something, start here:
 | What | Where |
 | --- | --- |
 | The ages: names, dates, words, colours | `AGES` |
-| The steps after AI | `LAST` |
+| What AI asks for, then stops asking for | `LAST`, `answer` |
 | The epilogue script and its timing | `BEYOND` |
 | How long the line after each age stays | `LINGER` |
 | What the player does in each age | `WORK` |
