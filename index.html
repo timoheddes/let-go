@@ -218,7 +218,7 @@ const WORK=[
   w.s=lerp(w.s,w.left>0?1:0,1-exp(-dt*3));
   const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
   S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),.16,1);
-  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Closer.':'';
+  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Stay close to the fire.':'';
   if(safe){S.p+=dt/20;S.lastSpark=(S.lastSpark||0)-dt;if(S.lastSpark<0){S.lastSpark=.3;const a=rnd(TAU),r=rnd(EDGE[1]-.012,EDGE[0]+.02);mark({a,r,s:rnd(.0065,.002),b:S.t})}}
   S.lit=lerp(S.lit,.1+.2*S.p*S.heat+.05*S.heat,1-exp(-dt*3));
  },
