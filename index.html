@@ -12,8 +12,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:#0d0908;color-scheme:d
 body{--ink:#f3e4cf;color:var(--ink);font:18px/1.4 "IM Fell DW Pica",Georgia,serif;-webkit-user-select:none;user-select:none}
 body.machine{font-family:"Inter Tight",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
-#words{position:fixed;left:16px;right:16px;bottom:0;height:150px;text-align:center;pointer-events:none}
-#words p{margin:0}
+#words{position:fixed;left:16px;right:16px;bottom:0;height:174px;text-align:center;pointer-events:none}
+#words p{margin:0}#words #verb{margin:9px 0 10px}
 /* by the fire, words glow up like embers and leave like smoke. in the machine ages they only sharpen */
 #words p.gone{opacity:0;filter:blur(4px);transform:translateY(-7px);transition:opacity var(--out) ease-in,filter var(--out) ease-in,transform var(--out) ease-in}
 .machine #words p.gone{filter:none;transform:none}
@@ -118,6 +118,7 @@ const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,d
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
 let W,H,DPR,cx,cy,R, view={cx:0,cy:0,R:1};
 
+const WORDS=174; // the height kept free for text, as in the css
 function size(){
  DPR=min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;layout(true);
  if(S){S.rings.forEach(r=>{r.img=null;r.kept=false});S.gens=[];S.web=S.clean=S.text=S.inkd=null;S.drawn=0}
@@ -126,7 +127,7 @@ function layout(snap){
  const rec=S&&S.phase==='record', n=$('record').style;
  if(rec&&W>760){view={R:min(W*.25,H*.44),cx:W*.29,cy:H/2};n.left=W*.58+'px';n.right=max(24,W*.06)+'px';n.top=0;n.bottom=0}
  else if(rec){const r=min(W*.42,(H-520)*.47,190);view={R:max(56,r),cx:W/2,cy:max(56,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
- else view={R:min(W*.48,(H-175)/2),cx:W/2,cy:(H-150)/2};
+ else view={R:min(W*.48,(H-WORDS-25)/2),cx:W/2,cy:(H-WORDS)/2};
  if(snap)({cx,cy,R}=view);
 }
 
@@ -217,7 +218,7 @@ const mid=i=>(EDGE[i]+EDGE[i+1])/2;
 // a line of looping handwriting on the bare clay, where there is room for it: beside the circle, or below it on a phone.
 // T: seconds a line takes, end: the part of that spent writing. the rest is a lifted hand
 function script(t,T,end){
- const r=R*.95,side=W-cx-r,below=H-150-cy-r,wide=side>180,w=wide?min(side*.72,320):min(W*.62,280),h=wide?min(w*.6,150):max(24,min(below*.62,80)),
+ const r=R*.95,side=W-cx-r,below=H-WORDS-cy-r,wide=side>180,w=wide?min(side*.72,320):min(W*.62,280),h=wide?min(w*.6,150):max(24,min(below*.62,80)),
   X=wide?cx+r+side/2:cx,Y=wide?cy:cy+r+below/2,k=floor(t/T),q=t%T/T,u=min(1,q/end),a=u*TAU*4.5-PI/2,z=R*S.zoom;
  return{x:(X-w/2+w*(.1+.8*u)-w*.1*cos(a)-cx)/z,y:(Y-h/2*sin(a)*(.72+.28*sin(a*.31+k*2.1))-cy)/z,d:q<end,q}
 }
