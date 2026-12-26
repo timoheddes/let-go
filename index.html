@@ -104,7 +104,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,by:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,by:0,stones:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],hand:0,auto:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -306,6 +306,8 @@ function step(dt){
    if((i===0||taps)&&S.t>1.2)say(a.when,a.verb,S.sub);
    if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',a.give,i>5);tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
+  if(i===0){const down=()=>floor((S.stones-.7)/LAY)+1,was=down();S.stones+=dt;const n=down(); // the stones are set down one by one, whether or not you are still holding
+   if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}}
   if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
   if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>PROMISE[i])give()}
  else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
@@ -402,9 +404,11 @@ function loop(r,rough,seed,rev){const n=96;for(let k=0;k<=n;k++){const j=rev?n-k
 function glyph(gl){for(const p of gl)p[2]?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1])}
 function putGlyph(gl,x,y,s,rot){const c=cos(rot)*s,n=sin(rot)*s;for(let i=0;i<gl.length;i++){const p=gl[i],X=x+p[0]*c-p[1]*n,Y=y+p[0]*n+p[1]*c;p[2]||!i?g.moveTo(X,Y):g.lineTo(X,Y)}}
 
+const STONES=13, LAY=.17; // how many stones ring the fire, and the seconds between them
 const DRAW=[
  (r,a,b)=>{for(const m of r.marks){g.globalAlpha=.55+.45*sin(S.clock*3+m.a*9);g.beginPath();g.arc(...P(m.a,m.r),m.s,0,TAU);g.fill()}g.globalAlpha=1;
-  if(r.vel||S.age>0||S.phase==='give'){g.fillStyle='#8d7a68';const n=13;for(let k=0;k<n;k++){g.beginPath();g.ellipse(...P(k/n*TAU,EDGE[0]+.013),.013+.003*sin(k*5),.0165,k/n*TAU,0,TAU);g.fill()}}},
+  if(r.vel||S.age>0||S.phase==='give'){g.fillStyle='#8d7a68';for(let k=0;k<STONES;k++){const j=(k+3)%STONES,q=S.age>0?1:ease(clamp((S.stones-.5-j*LAY)/.26)),z=calm?1:1.5-.5*q;if(q<=0)continue; // from the top, clockwise
+   g.globalAlpha=q;g.beginPath();g.ellipse(...P(k/STONES*TAU,EDGE[0]+.013),(.013+.003*sin(k*5))*z,.0165*z,k/STONES*TAU,0,TAU);g.fill()}g.globalAlpha=1}},
  (r,a,b)=>{const m0=(a+b)/2,h=(b-a)*.4;for(const m of r.marks){g.save();g.rotate(m.a);g.translate(m0,0);g.beginPath();
    if(m.hit<2){m.sh.forEach((q,k)=>{const t=k/8*TAU,s=q*h*(m.hit?.82:1);const x=cos(t)*s*(m.hit?1.12:.9),y=sin(t)*s*(m.hit?.62:.85);k?g.lineTo(x,y):g.moveTo(x,y)});g.fillStyle=m.hit?'#c9ab86':'#6d6158'}
    else{g.moveTo(h*1.12,0);g.lineTo(h*.25,h*.42);g.lineTo(-h*.8,h*.3);g.lineTo(-h,0);g.lineTo(-h*.75,-h*.33);g.lineTo(h*.3,-h*.36);g.fillStyle=AGES[1].mark}
