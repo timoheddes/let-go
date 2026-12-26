@@ -588,10 +588,11 @@ function grow(){
  if(C.t>=GROW){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
   $('rest').style.visibility='';$('rest').textContent='Your bar is drawn one pixel wide, so you can still find it.'}
 }
-// the last thing handed over is the credit: once the bars are done, one name is erased and another written
+// the last thing handed over is the credit: as its bar grows past yours, one name is erased and another written
+const OVERTAKE=GROW*(Math.log2(9)/DOUBLINGS)**(1/2.2);
 function sign(dt){
- if(S.chart.st===3||S.by>0)S.by+=dt;
- const k=floor((S.by-3)/.15),name=k<0?'Timo':calm?'Claude':k<4?'Timo'.slice(0,3-k):'Claude'.slice(0,max(0,k-6)),e=$('by');
+ const C=S.chart;if(S.by>0||C.st===3||(C.st===2&&C.t>=OVERTAKE))S.by+=dt;
+ const k=S.by>0?floor(S.by/.15):-1,name=k<0?'Timo':calm?'Claude':k<4?'Timo'.slice(0,3-k):'Claude'.slice(0,max(0,k-6)),e=$('by');
  if(e.textContent!==name){e.textContent=name;tone(SCALE[k<4?6:9],{len:.12,vol:.03})}
 }
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;sign(dt);
