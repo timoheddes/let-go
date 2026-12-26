@@ -301,8 +301,9 @@ function step(dt){
   if(on&&random()<dt*(4+10*S.glow))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.glow*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)});
   if(S.glow>=1){S.lastT=S.clock=S.hold=0;tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});begin(0)}}
  else if(S.phase==='play'){WORK[i](dt);
-  if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5;S.held=ptr.down?(S.held||0)+dt:0;
-   if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.t>1.4&&S.p<.4?'Tap, again and again.':'';
+  if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5||i===6;S.held=ptr.down?(S.held||0)+dt:0;
+   if(i===6)S.sub=S.t>1.4&&!S.links.length?'Tap once.':''; // one is enough, it grows from there
+   else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.t>1.4&&S.p<.4?'Tap, again and again.':'';
    if((i===0||taps)&&S.t>1.2)say(a.when,a.verb,S.sub);
    if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'',i>5);tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
@@ -551,10 +552,10 @@ function disc(shrink){
  if(S.stroke.length>1&&S.age===3&&S.phase==='play'){g.strokeStyle='#fff3df';g.lineWidth=.009;g.beginPath();S.stroke.forEach((p,k)=>p[2]||!k?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]));g.stroke()}
  for(const b of S.bits){g.globalAlpha=clamp(b.l*2);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.s,0,TAU);g.fill()}g.globalAlpha=1;
  // idle hands get shown the gesture
- if(S.phase==='play'&&(S.age===1||S.age===5)&&(S.idle>1.3||S.held>.6)&&!ptr.kbd){ // a tap: down, up, and a ripple
-  const h=(S.clock%.95)/.95,q=S.age===1?show():{x:P(-.75,mid(5))[0],y:P(-.75,mid(5))[1]};g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=2.5/z;g.globalAlpha=.95;g.beginPath();g.arc(q.x,q.y,(h<.22?8:14)/z,0,TAU);h<.22?g.fill():g.stroke();
+ if(S.phase==='play'&&(S.age===6?!S.links.length&&S.idle>1.3:(S.age===1||S.age===5)&&(S.idle>1.3||S.held>.6))&&!ptr.kbd){ // a tap: down, up, and a ripple
+  const h=(S.clock%.95)/.95,q=S.age===1?show():{x:P(-.75,mid(S.age))[0],y:P(-.75,mid(S.age))[1]};g.strokeStyle=g.fillStyle=S.age===6?AGES[6].mark:'#fff';g.lineWidth=2.5/z;g.globalAlpha=.95;g.beginPath();g.arc(q.x,q.y,(h<.22?8:14)/z,0,TAU);h<.22?g.fill():g.stroke();
   if(h>.12){g.globalAlpha=(1-h)*.9;g.beginPath();g.arc(q.x,q.y,(8+44*(h-.12))/z,0,TAU);g.stroke()}g.globalAlpha=1}
- else if(S.phase==='play'&&S.idle>1.6&&!ptr.kbd&&S.age<7){const s=show();g.globalAlpha=clamp(S.idle-1.6)*.9;g.strokeStyle='#fff';g.lineWidth=2/z;g.beginPath();g.arc(s.x,s.y,(s.d?11:17)/z,0,TAU);g.stroke();g.globalAlpha=1}
+ else if(S.phase==='play'&&S.idle>1.6&&!ptr.kbd&&S.age<6){const s=show();g.globalAlpha=clamp(S.idle-1.6)*.9;g.strokeStyle='#fff';g.lineWidth=2/z;g.beginPath();g.arc(s.x,s.y,(s.d?11:17)/z,0,TAU);g.stroke();g.globalAlpha=1}
  // you
  if((ptr.seen||ptr.kbd)&&S.phase!=='record'&&S.phase!=='beyond'){const small=['silence','end','fade'].includes(S.phase)?0:S.age,s=max(3.5,17*.82**small)*(ptr.down?.78:1),lum=S.phase==='silence'||S.phase==='fade'?S.hold<.4:S.age>4;
   g.lineWidth=1.5/z;g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.strokeStyle=lum?'#3a2a22':'#fff';g.globalAlpha=ptr.down?.95:.6;g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);ptr.down?g.fill():0;g.stroke();
