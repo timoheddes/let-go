@@ -112,7 +112,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -255,6 +255,14 @@ function night(dt){
  if(play&&S.p>.7&&S.called<2){S.called=2;tone(262,{len:.22,vol:.022,room:2.4});tone(262,{at:T+.42,len:.9,vol:.022,to:240,room:2.4})} // and something answers
  if(after&&S.called<3&&S.t>.6){S.called=3;for(let n=0;n<9;n++)tone(rnd(2900,2200),{at:T+n*.13+floor(n/3)*.5,len:.09,vol:rnd(.016,.007),to:rnd(3600,2600),room:1.4})} // birds
 }
+// the third age is one season: bare earth, shoots behind the hand, and once you let go the field ripens by itself
+const SOIL='#6b4325';
+function season(dt){
+ const k=v=>1-exp(-dt*v),here=S.age===2,play=here&&S.phase==='play',was=S.ripe;
+ S.ripe=S.age>2||(here&&S.phase==='after')?min(1,S.ripe+dt*.9):here&&S.phase==='give'&&!ptr.down?min(1,S.ripe+dt/3.2):S.ripe;if(S.age>2)S.ripe=1;
+ S.warm=lerp(S.warm,play?.2+.45*S.p:here?1:0,k(play?1:.8));
+ if(!was&&S.ripe>0){hiss(700,{len:3.4,vol:.1,q:.6,room:1.2});hiss(1500,{at:ac?ac.currentTime+.8:0,len:2.6,vol:.05,q:.6,room:1.2})} // wind through the crop
+}
 function stars(z){
  const turn=calm?0:S.clock*.028,trail=calm?0:.025*S.p;g.lineCap='round';
  for(const q of STARS){const a=q.a+turn,rad=q.r*EDGE[1],y=cy+sin(a)*rad*z;if(y>H||y<0)continue;
@@ -293,12 +301,13 @@ const WORK=[
   m.hit++;S.p=S.rings[1].marks.reduce((n,m)=>n+m.hit,0)/22;strike(m);
  },
  dt=>{ // walk the furrow
-  const r=S.rings[2];r.marks.forEach(m=>m.g=min(1,m.g+dt*.75));if(!ptr.down)return;
+  const r=S.rings[2];r.marks.forEach(m=>m.g=min(.5,m.g+dt*.32));if(!ptr.down)return; // shoots only. the rest happens without you
   const d=hypot(S.cur.x,S.cur.y);if(d<EDGE[1])return;const a=atan2(S.cur.y,S.cur.x),b=floor(((a+TAU)%TAU)/TAU*60);
   r.done??=new Set();
   for(const k of [b,(b+1)%60])if(!r.done.has(k)){r.done.add(k);S.p=r.done.size/60;
    for(let j=0;j<3;j++)mark({a:(k+rnd(.9,.1))/60*TAU,r:lerp(EDGE[2]+.006,EDGE[3]-.045,(j+rnd(.7,.2))/3),g:0,h:rnd(.042,.026),l:rnd(1,-1)});
-   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'})}
+   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'});hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4});
+   if(!calm)for(let n=0;n<3;n++){const q=(k+.5)/60*TAU,[x,y]=P(q,rnd(EDGE[3]-.02,EDGE[2]+.01));S.bits.push({x,y,vx:cos(q)*rnd(.12,-.12),vy:sin(q)*rnd(.12,-.12),l:rnd(.55,.25),c:n?'#4a2b16':'#8d5d36',s:rnd(.006,.0025)})}}
  },
  dt=>{ // whatever you scribble becomes the text
   const s=S.stroke;
@@ -391,7 +400,7 @@ function step(dt){
    if(S.lull>2.2&&S.free>.4)S.stones+=dt;const n=down();
    if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}
    if(S.stones<.8+STONES*LAY)S.t=0;else say('','Let go.',AGES[0].give)} // the line waits for the last stone, and the time to read it starts there
-  if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
+  if(i===2)S.rings[2].marks.forEach(m=>m.g=min(max(m.g,.5+.5*S.ripe),m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
   if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>PROMISE[i])give()}
  else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
   if(S.t>LINGER[i]){if(i<8)begin(i+1);else{S.phase='rush';S.n=0;S.t=0}}}
@@ -428,11 +437,11 @@ function step(dt){
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
- night(dt);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
+ night(dt);season(dt);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
  S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
- S.dark=lerp(S.dark,lerp(dark,.25,S.day),k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
+ S.dark=lerp(S.dark,lerp(lerp(dark,.25,S.day),.06,S.warm),k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
  if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
  S.shake=max(0,S.shake-dt*7);if(S.kick&&!((S.kick.v*=exp(-dt*13))>.01))S.kick=null;S.sag=max(0,(S.sag||0)-dt*.6);
  const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
@@ -505,9 +514,14 @@ const DRAW=[
    if(m.hit===2){g.beginPath();g.moveTo(h*1.12,0);g.lineTo(h*.1,h*.05);g.lineTo(-h,0);g.lineTo(-h*.75,-h*.33);g.lineTo(h*.3,-h*.36);g.closePath();g.fillStyle='#c49a6c';g.fill()}
    if(since<.3){g.globalAlpha=(1-since/.3)*.85;g.fillStyle='#fff';g.beginPath();if(m.hit===2){g.moveTo(h*1.12,0);g.lineTo(h*.25,h*.42);g.lineTo(-h*.8,h*.3);g.lineTo(-h,0);g.lineTo(-h*.75,-h*.33);g.lineTo(h*.3,-h*.36)}else g.arc(h*.2,0,h*.3,0,TAU);g.fill();g.globalAlpha=1}
    g.restore()}},
- r=>{g.lineWidth=.0036;g.beginPath();for(const m of r.marks){const h=m.h*m.g,[x,y]=P(m.a,m.r),c=cos(m.a),s=sin(m.a),sw=.12*sin(S.clock*1.4+m.a*5);
+ r=>{const ripe=S.ripe,gust=calm?0:sin(PI*clamp(ripe*1.05));
+  // furrows, where the hand has been
+  g.lineCap='butt';g.strokeStyle='#40240f';g.globalAlpha=.6-.48*ripe;g.lineWidth=.005;g.beginPath();for(const k of r.done||[])for(let j=0;j<5;j++){const q=lerp(EDGE[2]+.012,EDGE[3]-.014,j/4);g.moveTo(...P(k/60*TAU,q));g.arc(0,0,q,k/60*TAU,(k+1)/60*TAU)}g.stroke();g.globalAlpha=1;g.lineCap='round';
+  g.strokeStyle=mix('#a9cc58',AGES[2].mark,ripe);g.fillStyle='#f0dcae'; // shoots and seeds
+  g.lineWidth=.0036;g.beginPath();for(const m of r.marks){const h=m.h*m.g,[x,y]=P(m.a,m.r),c=cos(m.a),s=sin(m.a),sw=.12*sin(S.clock*1.4+m.a*5)+.55*gust*sin(S.clock*2.6-m.a*2);
    g.moveTo(x,y);g.lineTo(x+c*h-s*h*sw,y+s*h+c*h*sw);if(m.g>.4){const q=(m.g-.4)*h*.62;for(const e of[.4,.7])for(const d of[1,-1]){g.moveTo(x+c*h*e,y+s*h*e);g.lineTo(x+c*(h*e+q)-s*q*d*.8,y+s*(h*e+q)+c*q*d*.8)}}}g.stroke();
-  g.beginPath();for(const m of r.marks)if(m.g<.35){const[x,y]=P(m.a,m.r);g.moveTo(x+.004,y);g.arc(x,y,.004,0,TAU)}g.fill()},
+  g.beginPath();for(const m of r.marks)if(m.g<.2){const[x,y]=P(m.a,m.r);g.moveTo(x+.004,y);g.arc(x,y,.004,0,TAU)}g.fill();
+  if(ripe>.5){g.fillStyle='#a9611a';g.globalAlpha=ripe*2-1;g.beginPath();for(const m of r.marks){const h=m.h*m.g,[x,y]=P(m.a,m.r),c=cos(m.a),s=sin(m.a),sw=.12*sin(S.clock*1.4+m.a*5)+.55*gust*sin(S.clock*2.6-m.a*2),u=x+c*h-s*h*sw,v=y+s*h+c*h*sw;t=m.a+sw;g.moveTo(u+.0085*cos(t),v+.0085*sin(t));g.ellipse(u,v,.0085,.0036,t,0,TAU)}g.fill();g.globalAlpha=1}},
  (r,a,b)=>{g.lineWidth=.0048;g.beginPath();for(const m of r.marks){const f=ease(m.f),[x,y]=P(m.a,(a+b)/2);putGlyph(m.gl,lerp(m.from[0],x,f),lerp(m.from[1],y,f),lerp(m.from[2],(b-a)*.9,f),(m.a+PI/2)*f)}g.stroke()},
  (r,a,b)=>{const w=b-a;g.beginPath();for(let k=0;k<48;k++){const t=k/48*TAU,d=.036;if(k<r.marks.length){g.moveTo(...P(t-d,b-w*.3));g.lineTo(...P(t-d*.6,b+w*.13));g.lineTo(...P(t+d*.6,b+w*.13));g.lineTo(...P(t+d,b-w*.3));g.closePath()}}g.fill();
   g.lineWidth=w*.1;g.beginPath();g.arc(0,0,a+w*.3,0,r.marks.length/48*TAU);g.stroke();g.fillStyle='#e9cdae';g.beginPath();for(let k=0;k<12;k++)if(k*4<r.marks.length){const[x,y]=P(k/12*TAU,a+w*.3);g.moveTo(x+w*.12,y);g.arc(x,y,w*.12,0,TAU)}g.fill()},
@@ -554,7 +568,7 @@ function layer(rad,sharp,fn){
 }
 const stamp=l=>g.drawImage(l.c,-l.rad,-l.rad,l.rad*2,l.rad*2);
 function ring(i,b,live){
- const r=S.rings[i],a=EDGE[i],A=AGES[i];g.fillStyle=A.fill;g.beginPath();loop(b,r.rough,r.seed);g.fill();
+ const r=S.rings[i],a=EDGE[i],A=AGES[i];g.fillStyle=i===2?mix(SOIL,A.fill,ease(S.ripe)):A.fill;g.beginPath();loop(b,r.rough,r.seed);g.fill();
  if(b===EDGE[i+1]){g.lineCap='butt';g.lineWidth=(b-a)*.028;for(const q of r.grain){g.globalAlpha=q[3];g.strokeStyle=q[4]?'#fff':'#000';g.beginPath();g.arc(0,0,lerp(a,b,.07+q[2]*.84),q[0],q[0]+q[1]);g.stroke()}g.globalAlpha=1;g.lineCap='round'}
  if(live){g.fillStyle=g.strokeStyle=A.mark;DRAW[i](r,a,EDGE[i+1])}
 }
@@ -659,6 +673,8 @@ function disc(shrink){
  g.restore();
 }
 function finish(){
+ if(S.warm>.01){const x=W*lerp(-.05,1.05,S.age===2?S.phase==='play'?S.p*.7:.7+.3*S.ripe:1),y=-H*.05,q=g.createRadialGradient(x,y,0,x,y,max(W,H)*.9);q.addColorStop(0,'rgba(255,196,96,.55)');q.addColorStop(.5,'rgba(220,140,60,.18)');q.addColorStop(1,'rgba(160,90,40,0)'); // the sun crosses while you sow
+  g.globalAlpha=S.warm;g.globalCompositeOperation='screen';g.fillStyle=q;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1}
  if(S.day>.01){const x=-W*.1,y=cy*.5,q=g.createRadialGradient(x,y,0,x,y,max(W,H)*.95);q.addColorStop(0,'rgba(240,150,96,.6)');q.addColorStop(.45,'rgba(205,110,96,.26)');q.addColorStop(1,'rgba(120,80,110,0)'); // first light, from one side
   g.globalAlpha=S.day;g.globalCompositeOperation='screen';g.fillStyle=q;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1}
  if(S.veil>0){g.globalAlpha=S.veil;g.fillStyle='#050607';g.fillRect(0,0,W,H);g.globalAlpha=1}
