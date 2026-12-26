@@ -13,14 +13,21 @@ body{--ink:#f3e4cf;color:var(--ink);font:18px/1.4 "IM Fell DW Pica",Georgia,seri
 body.machine{font-family:"Inter Tight",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
 #words{position:fixed;left:16px;right:16px;bottom:0;height:150px;text-align:center;pointer-events:none}
-#words p{margin:0;transition:opacity .5s}
+#words p{margin:0}
+/* by the fire, words glow up like embers and leave like smoke. in the machine ages they only sharpen */
+#words p.gone{opacity:0;filter:blur(4px);transform:translateY(-7px);transition:opacity var(--out) ease-in,filter var(--out) ease-in,transform var(--out) ease-in}
+.machine #words p.gone{filter:none;transform:none}
+#words span{display:inline-block;animation:ember 1s cubic-bezier(.4,.25,.5,1) both}
+.machine #words span{animation-name:sharpen}
+@keyframes ember{0%{opacity:0;filter:blur(6px);color:#e8602a}50%{color:#f3a765}100%{filter:blur(0)}}
+@keyframes sharpen{0%{opacity:0;filter:blur(3px)}100%{filter:blur(0)}}
+@keyframes appear{0%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#words p.gone{filter:none;transform:none}#words span,.machine #words span{animation-name:appear}}
 #date{font-size:22px;line-height:28px;opacity:.9;min-height:28px}.machine #date{font-size:19px}
 #verb,#line{text-wrap:balance}
 #verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:58px}
 #line{font-size:19px;min-height:27px}
 .machine #verb{font-weight:500;letter-spacing:-.02em}
-.fast #words p{transition:none}
-.dawn #words p{transition:opacity 1.8s}
 button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px;cursor:pointer}
 button:hover{background:var(--ink);color:var(--paper,#0d0908)}
 button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
@@ -56,7 +63,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 </head>
 <body class="dawn">
 <canvas id="c" tabindex="0" role="application" aria-label="Let go, an abstract game around a fire. Press and hold with a pointer, or hold the space bar."></canvas>
-<div id="words" aria-live="polite"><p id="date"></p><p id="verb" style="opacity:0"></p><p id="line" style="opacity:0"></p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
+<div id="words" aria-live="polite"><p id="date"></p><p id="verb"></p><p id="line"></p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p><button id="flip"></button></header>
@@ -89,18 +96,18 @@ const AGES=[
 // after AI it asks first, four times, each time for more. then it only reports what it did.
 // [when, words, which old age gets rewritten, how long the rewriting takes, the yes button]
 const LAST=[['today','It wants to write.',3,1.5,'Allow'],['an hour later','It wants to use your computer.',5,1.4,'Allow'],['a minute later','It wants to answer for you.',6,1.3,'Allow'],['a second later','It wants to build what it needs.',4,1.2,'Always allow'],
- ['overnight','It grew the food.',2,2.1],['this morning','It made the tools.',1,2],['just now','It decided for you.',0,1.9]];
+ ['overnight','It grew the food.',2,2.6],['this morning','It made the tools.',1,2.5],['just now','It decided for you.',0,2.6]];
 const Q=.78, EDGE=[.07]; for(let i=0,w=.21;i<16;i++,w*=Q)EDGE.push(EDGE[i]+w);
 const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 
 // after us: [seconds, when, words, second line, generations passed]
-const BEYOND=[[4.2,'the next day','It made a better version of itself.','',1],[3.5,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
+const BEYOND=[[5,'the next day','It made a better version of itself.','',1],[4.4,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
- [5.5,'a year later','','It stopped explaining.',.35],[11.5,'100 years later','It turned off the lights.','It doesn\u2019t need them.',.4],[8,'10,000 years later','It forgot there was a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
+ [6.4,'a year later','','It stopped explaining.',.35],[13.4,'100 years later','It turned off the lights.','It doesn\u2019t need them.',.4],[8,'10,000 years later','It forgot there was a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
 // how long the line after each age stays, in seconds. early ones need time to sink in
-const LINGER=[5,4.7,4.5,4.4,4.1,3.7,3.3,.4,.4];
+const LINGER=[5.7,5.5,5.1,5.1,5,4.5,4.9,.4,.4];
 // and how long the promise before it stays. the gestures speed up, the words stay readable
-const PROMISE=[3.2,3.3,3.1,3.1,3.1,3.1,3,2.8,2.1];
+const PROMISE=[4.6,4.8,4.6,4.6,4.5,4.2,4.2,3.5,3];
 const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger each generation is than the last
 
 /* ---------- state ---------- */
@@ -126,19 +133,33 @@ function layout(snap){
 /* ---------- words ---------- */
 let said='',modern=false,turning=false,hint='Press and hold the ember. Best with sound.';
 const FLARE=2.6; // seconds into the dark before the ember lights up
+// how words come and go, in seconds: slowly by the fire, quicker with every age, slowly again once it is over.
+// in: one word appearing, step: between words, out: leaving, gap: the empty moment before the next ones
+function manner(hinting){
+ if(hinting)return{in:.5,step:.03,out:.3,gap:.05};
+ if(S.phase==='title')return{in:2,step:.2,out:.8,gap:.2};
+ const e=['play','give','after'].includes(S.phase)?S.age/8:S.phase==='rush'||(S.phase==='beyond'&&S.seg<HUSH)?.8:0;
+ return{in:lerp(1.8,.5,e),step:lerp(.15,.04,e),out:lerp(.8,.3,e),gap:lerp(.2,.06,e)};
+}
 // fireside or modern lettering. it changes only once the old words have faded, so call it before say()
 function face(m,now){
  if(m===modern&&!now)return;modern=m;turning=!now;
- const set=()=>{document.body.classList.toggle('machine',modern);turning=false};now?set():setTimeout(()=>{if(m===modern)set()},320);
+ const set=()=>{document.body.classList.toggle('machine',modern);turning=false};now?set():setTimeout(()=>{if(m===modern)set()},manner().out*1000+40);
+}
+const LINES=['date','verb','line'];
+function put(e,v,m,wait){
+ e.classList.remove('gone');e.textContent='';if(!m){e.textContent=v;return}
+ v.split(' ').forEach((w,k)=>{if(!w)return;if(k)e.append(' ');const q=document.createElement('span');q.textContent=w;q.style.animationDuration=m.in+'s';q.style.animationDelay=wait+k*m.step+'s';e.append(q)});
 }
 function say(date,verb,line,fast){
- const k=date+verb+line;if(k===said)return;said=k;
- document.body.classList.toggle('fast',!!fast);
- for(const [id,v] of [['date',date],['verb',verb],['line',line]]){const e=$(id);
-  if(fast){e.textContent=v;e.style.opacity='';continue}
-  if(e.textContent===v)continue;
-  e.style.opacity=0;const mine=k;setTimeout(()=>{if(said===mine){e.textContent=v;e.style.opacity=''}},e.textContent||turning?320:20);}
+ const k=[date,verb,line].join('|');if(k===said)return;said=k;
+ const now=[date,verb,line],els=LINES.map($),was=els.map(e=>e.want||''),m=manner(S.phase==='play'&&was[1]===verb&&verb);
+ const leaving=turning||els.some((e,n)=>e.textContent&&was[n]!==now[n]);let order=0; // nothing new until the old words are gone
+ els.forEach((e,n)=>{const v=now[n];if(was[n]===v)return;e.want=v;clearTimeout(e.timer);
+  if(fast){put(e,v);return}
+  const wait=v?order++*m.in*.45:0;e.style.setProperty('--out',m.out+'s');e.classList.add('gone');e.timer=setTimeout(()=>put(e,v,m,wait),leaving?(m.out+m.gap)*1000:20)});
 }
+function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.want='';put(e,'')}}
 
 /* ---------- sound ---------- */
 let ac,out,wet,noise,muted=false,drone,riser,beatAt=[];
@@ -275,7 +296,7 @@ const WORK=[
  dt=>{ // you begin the question; it finishes
   if(ptr.hit&&!S.asked){S.asked=true;tone(880,{len:1,vol:.08})}
   if(S.t>2.2)S.asked=true;
-  if(S.asked){say(AGES[8].when,'Ask.',AGES[8].give,true);S.p+=dt/1.9;copy(floor(230*(exp(S.p*4)-1)/(exp(4)-1)))}
+  if(S.asked){say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;copy(floor(230*(exp(S.p*4)-1)/(exp(4)-1)))}
  }];
 // AI writes with the player's own strokes, everywhere
 function copy(n){while(S.copies.length<n){const k=S.copies.length,G=S.lite;
@@ -290,7 +311,7 @@ function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
  puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08});
- S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after,i>5);
+ S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after);
 }
 
 /* ---------- time ---------- */
@@ -323,10 +344,10 @@ function step(dt){
    if(i===6)S.sub=S.t>1.4&&!S.links.length?'Tap once.':''; // one is enough, it grows from there
    else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.t>1.4&&S.p<.4?'Tap, again and again.':'';
    if((i===0||taps)&&S.t>1.2)say(a.when,a.verb,S.sub);
-   if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'',i>5);tone(SCALE[5],{len:2,vol:.05})}}}
+   if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
   if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.lull+=dt;if(!ptr.down||S.free)S.free+=dt; // the stones come only once you let go: a second after the words, and a moment after your hand opens
-   if(S.lull>1&&S.free>.4)S.stones+=dt;const n=down();
+   if(S.lull>2.2&&S.free>.4)S.stones+=dt;const n=down();
    if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}
    if(S.stones<.8+STONES*LAY)S.t=0;else say('','Let go.',AGES[0].give)} // the line waits for the last stone, and the time to read it starts there
   if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
@@ -359,9 +380,9 @@ function step(dt){
    const near=ease(clamp((S.t-13)/16));S.lit=lerp(.42,.27,near);zoom=lerp(2.6,3,near);
    if(S.t>24+S.sit.length*2.6&&S.sit.length<8){const n=S.sit.length;S.sit.push({a:[2.3,.7,3.4,-.3,1.5,4.3,5.3,-1.57][n],t:0});tone(SCALE[3+[0,2,1,4,3,5,2,6][n]],{len:3.2,vol:.05,type:'triangle',room:1.3})}
    S.open=ptr.down?0:(S.open||0)+dt;if(S.t>1.5&&S.open>.5){S.phase='fade';S.t=0;face(true);say('','','')}} // the world waits for this one
-  else{if(S.t>1.4)say('','The fire went out.',S.t>4.4?'Everything else went on.':'');if(S.t>8.5)leave()}}
+  else{if(S.t>1.4)say('','The fire went out.',S.t>4.4?'Everything else went on.':'');if(S.t>9.5)leave()}}
  else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(S.lit,lerp(.2,.42,h),k(2));S.rings.forEach(r=>r.over=1-h);
-  S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Everything else went on.':'');if(S.t>9)leave()}
+  S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Everything else went on.':'');if(S.t>10)leave()}
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
@@ -404,7 +425,7 @@ function heir(n){while(S.kin.length<=n){const g0=S.kin[S.kin.length-1],n=S.kin.l
 function beyond(dt){
  const b=BEYOND[S.seg],u=clamp(S.t/b[0]),move=S.seg<HUSH?ease(u):u;S.depth=S.base+b[4]*(calm?(S.seg<HUSH?1:0):move);
  if(S.seg===SHAPE){face(false);say(b[1],S.t>2?b[2]:'',S.t>8.5?b[3]:'')}
- else say(b[1],S.seg>=NIGHT&&S.t<1?'':b[2],S.seg===NIGHT?(S.t>7.2?'They were only ever for you.':S.t>3.4?b[3]:''):S.t>(S.seg>=HUSH?1.4:0)?b[3]:'',S.seg>1&&S.seg<HUSH);
+ else say(b[1],S.seg>=NIGHT&&S.t<1?'':b[2],S.seg===NIGHT?(S.t>8.2?'They were only ever for you.':S.t>4?b[3]:''):S.t>(S.seg>=HUSH?1.4:0)?b[3]:'',S.seg>1&&S.seg<HUSH);
  if(S.seg===NIGHT)S.lights=max(0,S.lights-dt*(S.t>1?.42:0));
  if(ptr.hit)S.touch.push({x:ptr.x,y:ptr.y,l:1,k:S.seg<2?.9:S.seg<HUSH?2.5:5}); // you can still touch it. it closes over sooner each time
  S.touch=S.touch.filter(q=>(q.l-=dt*q.k)>0);
@@ -634,7 +655,7 @@ function record(){
  S.restText=`It asked four times. You thought for ${q.join(', ')} and ${last} seconds. ${S.no?`You said no ${['','once','twice','three times','four times'][S.no]}. `:''}Then it stopped asking.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);said='';hint='Something is still warm. Press and hold it.';document.body.classList.add('dawn');document.body.classList.remove('fast');for(const id of['date','verb','line']){$(id).textContent='';$(id).style.opacity=0}layout();cv.focus({preventScroll:true})}
+function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);wipe();hint='Something is still warm. Press and hold it.';document.body.classList.add('dawn');layout();cv.focus({preventScroll:true})}
 
 /* ---------- permission ---------- */
 const OVERRULED=2.8; // seconds "Someone else allowed it" stays
@@ -650,7 +671,7 @@ function answer(ok){
 /* ---------- skipping ahead ---------- */
 // near the end nothing needs the player, so a tap moves on to the next line
 function beat(){const t=S.t,at=(...a)=>S.phase+S.seg+':'+a.filter(x=>t>x).length;
- return S.phase==='silence'?at(3,10.5):S.phase==='end'?at(1.4,4.4):S.phase==='fade'?at(2.4,5):S.phase==='beyond'?S.seg===NIGHT?at(3.4,7.2):S.seg===SHAPE?at(2,8.5):at():''}
+ return S.phase==='silence'?at(3,10.5):S.phase==='end'?at(1.4,4.4):S.phase==='fade'?at(2.4,5):S.phase==='beyond'?S.seg===NIGHT?at(4,8.2):S.seg===SHAPE?at(2,8.5):at():''}
 function tap(x,y){
  if(S.phase==='record'){chartTap();return}
  const b=beat();if(!b||S.skip||(S.phase==='end'&&S.ending==='held'))return;
