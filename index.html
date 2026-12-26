@@ -579,7 +579,7 @@ function grow(){
  $('count').textContent=floor(n).toLocaleString('en')+(n<2?' step':' steps');
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
  if(C.t>=COUNT){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
-  $('rest').style.visibility='';$('rest').textContent='This is a guess: that each step keeps making the next one easier. Your bar is drawn one pixel wide, so you can still find it.'}
+  $('rest').style.visibility='';$('rest').textContent='This is only a guess. It assumes each step makes the next one easier. Your bar is drawn one pixel wide, so you can still find it.'}
 }
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;
  if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
