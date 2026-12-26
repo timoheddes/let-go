@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Let go</title>
-<meta name="claude:search" content="A short abstract browser game about human history, played around a single fire. You hold, strike, sow, write, turn and switch, and after each age you let go so the world can do it for you. Each age becomes a painted ring, thinner and faster than the last, from fire to AI. An interactive art piece with generated sound. It ends in a bleak epilogue where the machine keeps improving itself without us, then a portrait of your play. About three minutes long.">
+<meta name="claude:search" content="A short abstract browser game about human history, played around a single fire. You hold, strike, sow, write, turn and switch, and after each age you let go so the world can do it for you. Each age becomes a painted ring, thinner and faster than the last, from fire to AI. An interactive art piece with generated sound. It ends in a bleak epilogue where the machine keeps improving itself on its own, then a portrait of your play. About four minutes long.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica&family=Inter+Tight:wght@400;500&display=swap">
 <style>
@@ -59,7 +59,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally"></h2><header><p id="measure"></p><button id="flip"></button></header>
-<div id="chart"><ol id="rows"></ol><dl id="steps"><dt>Everything we did</dt><dd>9 steps</dd><b id="ours"></b><dt>What it did next</dt><dd id="count"></dd><b id="its"></b></dl></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
+<div id="chart"><ol id="rows"></ol><dl id="steps"><dt>Everything you did</dt><dd>9 steps</dd><b id="ours"></b><dt>What it did next</dt><dd id="count"></dd><b id="its"></b></dl></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
 </section>
 <script>
 {
@@ -379,7 +379,7 @@ function heir(n){while(S.kin.length<=n){const g0=S.kin[S.kin.length-1],n=S.kin.l
 function beyond(dt){
  const b=BEYOND[S.seg],u=clamp(S.t/b[0]),move=S.seg<HUSH?ease(u):u;S.depth=S.base+b[4]*(calm?(S.seg<HUSH?1:0):move);
  if(S.seg===SHAPE){face(false);say(b[1],S.t>2?b[2]:'',S.t>8.5?b[3]:'')}
- else say(b[1],S.seg>=NIGHT&&S.t<1?'':b[2],S.seg===NIGHT?(S.t>7.2?'They were only ever for us.':S.t>3.4?b[3]:''):S.t>(S.seg>=HUSH?1.4:0)?b[3]:'',S.seg>1&&S.seg<HUSH);
+ else say(b[1],S.seg>=NIGHT&&S.t<1?'':b[2],S.seg===NIGHT?(S.t>7.2?'They were only ever for you.':S.t>3.4?b[3]:''):S.t>(S.seg>=HUSH?1.4:0)?b[3]:'',S.seg>1&&S.seg<HUSH);
  if(S.seg===NIGHT)S.lights=max(0,S.lights-dt*(S.t>1?.42:0));
  if(ptr.hit)S.touch.push({x:ptr.x,y:ptr.y,l:1,k:S.seg<2?.9:S.seg<HUSH?2.5:5}); // you can still touch it. it closes over sooner each time
  S.touch=S.touch.filter(q=>(q.l-=dt*q.k)>0);
@@ -567,7 +567,7 @@ function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
  el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
  $('measure').textContent=st>1?'How many steps each took':'How long each age lasted';
- $('flip').textContent=st>1?'Our nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
+ $('flip').textContent=st>1?'Your nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
  if(st<2){$('rest').textContent=S.restText;$('rest').style.visibility=''}
  if(st===0)bars.forEach(b=>b.style.transform='');
  if(st===1){const box=$('chart').getBoundingClientRect(),to=$('ours').getBoundingClientRect();bars.forEach((b,i)=>{const f=b.getBoundingClientRect();b.style.transform=`translate(${box.left+box.width*i/9-f.left}px,${to.top-f.top}px) scale(${box.width/9/f.width},${to.height/f.height})`})}
@@ -578,8 +578,8 @@ function grow(){
  $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
  $('count').textContent=floor(n).toLocaleString('en')+(n<2?' step':' steps');
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
- if(C.t>=COUNT){C.st=3;S.seen=true;$('flip').textContent='Our nine ages';$('flip').style.visibility='visible';
-  $('rest').style.visibility='';$('rest').textContent='This is a guess: that each step keeps making the next one easier. Our bar is drawn one pixel wide, so you can still find it.'}
+ if(C.t>=COUNT){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
+  $('rest').style.visibility='';$('rest').textContent='This is a guess: that each step keeps making the next one easier. Your bar is drawn one pixel wide, so you can still find it.'}
 }
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;
  if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}

@@ -4,7 +4,7 @@ A short, abstract browser game about human history, played around a single fire.
 
 Each age teaches your hand a gesture. The only way forward is to let go of it, so the world can do it for you. Each age is shorter than the last.
 
-It takes about three minutes. Play it with sound, and play it once before reading the code.
+It takes about four minutes. Play it with sound, and play it once before reading the code.
 
 ## Play
 
