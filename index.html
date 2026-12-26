@@ -131,7 +131,7 @@ function layout(snap){
 }
 
 /* ---------- words ---------- */
-let said='',modern=false,turning=false,hint='Press and hold the ember. Best with sound.';
+let said='',modern=false,turning=false,hint='Press and hold the ember.';
 const FLARE=2.6; // seconds into the dark before the ember lights up
 // how words come and go, in seconds: slowly by the fire, quicker with every age, slowly again once it is over.
 // in: one word appearing, step: between words, out: leaving, gap: the empty moment before the next ones
@@ -334,7 +334,8 @@ function step(dt){
   // it opens in the dark: the ember first, then what it lights, then the words. a hand on the screen hurries it along
   const was=S.dawn;S.dawn+=dt*(ptr.down?4:1);const past=t=>was<t&&S.dawn>=t;
   if(past(FLARE)){tone(SCALE[0],{len:3,vol:.07,type:'triangle',room:1.2});hiss(520,{len:1.6,vol:.06,q:.7,room:1});if(!calm)for(let n=0;n<7;n++)S.bits.push({x:rnd(.025,-.025),y:.01,vx:rnd(.05,-.05),vy:rnd(-.05,-.15),l:rnd(1.6,.8),c:'#f2a03d',s:rnd(.003,.0012)})}
-  say('',S.dawn>4.2?'Let go':'',S.dawn>6?hint:'');if(past(6))document.body.classList.remove('dawn');
+  say('','',S.dawn>4.2?hint:'');if(past(4.2)) // no title here: the first "Let go." should be the one that asks for it
+   document.body.classList.remove('dawn');
   const on=ptr.down&&hypot(S.cur.x,S.cur.y)<.27;S.glow=clamp(S.glow+(on?dt/3.8:-dt/3));S.heat=lerp(.16,.42,S.glow);
   if(on&&(S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.glow,q:.7,room:1})}
   if(on&&random()<dt*(4+10*S.glow))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.glow*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)});
