@@ -112,7 +112,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -369,7 +369,7 @@ const WORK=[
   S.p=L.length/150;
  },
  dt=>{ // it only wants your eyes
-  const r=S.rings[7],n=floor(S.p*54);S.p+=dt/2.1;for(let k=n;k<min(54,floor(S.p*54));k++){mark({a:k/54*TAU,b:S.t})}
+  const r=S.rings[7],n=floor(S.p*54);S.p+=dt/2.1;for(let k=n;k<min(54,floor(S.p*54));k++){mark({a:k/54*TAU,b:S.clock})}
  },
  dt=>{ // you begin the question; it finishes
   if(ptr.hit&&!S.asked){S.asked=true;tone(880,{len:1,vol:.08})}
@@ -388,6 +388,14 @@ function begin(i){
 // between the engine and the machines everything winds down: the wheel slows, the smoke clears, the older rings go grey and the fire
 // barely moves. only a faint hum is left, until the player throws the first switch (S.cold)
 const IDLE=.12; // how fast the world still runs while it waits
+// the eyes notice when you look away: your pointer leaves the circle, your finger lifts, or your hand goes still. they blink, all at once,
+// open wide, and then look past the pointer, straight at you
+function watch(dt){
+ const k=r=>1-exp(-dt*r);S.still=ptr.x===S.px&&ptr.y===S.py?S.still+dt:0;S.px=ptr.x;S.py=ptr.y;S.blink+=dt;
+ const on=S.age===7&&(S.phase!=='play'||S.p>=1),left=on&&(!ptr.seen||(ptr.touch&&!ptr.down)||hypot(ptr.x-cx,ptr.y-cy)>R*.97||S.still>1.6);
+ if(left&&!S.left&&S.wide<.3){S.blink=0;tone(1174.66,{len:.5,vol:.045,room:.8});if(!skipping)navigator.vibrate?.(18)}
+ S.left=left;S.wide=lerp(S.wide,left&&S.blink>.16?1:0,k(left?7:1.6));S.stare=lerp(S.stare,left&&S.blink>.7?1:0,k(left?5:3));
+}
 function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
@@ -471,7 +479,7 @@ function step(dt){
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
- night(dt);season(dt);clay(dt);engine(dt);if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
+ night(dt);season(dt);clay(dt);engine(dt);watch(dt);zoom*=1+.05*S.wide;if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
  S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:S.cold?1.4:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
@@ -565,8 +573,8 @@ const DRAW=[
   g.lineWidth=w*.1;g.beginPath();g.arc(0,0,a+w*.3,0,r.marks.length/48*TAU);g.stroke();g.fillStyle='#e9cdae';g.beginPath();for(let k=0;k<12;k++)if(k*4<r.marks.length){const[x,y]=P(k/12*TAU,a+w*.3);g.moveTo(x+w*.12,y);g.arc(x,y,w*.12,0,TAU)}g.fill()},
  (r,a,b)=>{const w=(b-a)/3.6,u=TAU/85;g.lineWidth=w*.72;for(let q=0;q<3;q++){const rr=a+w*(.8+q);g.strokeStyle=S.age===5?mix('#3d5fd6','#8291ab',S.pale):'#3d5fd6';g.lineWidth=w*.12;g.beginPath();g.arc(0,0,rr,0,TAU);g.stroke();g.lineWidth=w*.72;g.beginPath();for(let k=0;k<85;k++){const t=(r.a0||0)+(k-42)*u;g.moveTo(...P(t,rr));g.arc(0,0,rr,t,t+u*.66)}g.stroke();g.strokeStyle=AGES[5].mark;g.lineWidth=w*.72;g.beginPath();for(const m of r.marks)if(m.row===q&&(S.age>5||S.t>=m.b||S.phase!=='play')){const t=(r.a0||0)+m.c*u;g.moveTo(...P(t,rr));g.arc(0,0,rr,t,t+u*.66)}g.stroke()}},
  (r,a,b)=>{const n=44;g.beginPath();for(let k=0;k<n;k++){const[x,y]=P(k/n*TAU,(a+b)/2),s=(b-a)*(k%4?.17:.3);g.moveTo(x+s,y);g.arc(x,y,s,0,TAU)}g.fill()},
- (r,a,b)=>{const w=b-a,m=(a+b)/2;for(const e of r.marks){const o=S.age>7?1:clamp((S.t-e.b)*5)||1;const[x,y]=P(e.a,m);g.save();g.translate(x,y);g.rotate(e.a+PI/2);g.fillStyle='#fff';g.beginPath();g.ellipse(0,0,w*.62,w*.42*o,0,0,TAU);g.fill();
-   g.rotate(-e.a-PI/2-r.rot);const d=atan2(S.cur.y-y,S.cur.x-x);g.fillStyle=AGES[7].mark;g.beginPath();g.arc(cos(d)*w*.16,sin(d)*w*.16,w*.25*o,0,TAU);g.fill();g.restore()}},
+ (r,a,b)=>{const w=b-a,m=(a+b)/2,W=S.wide,lid=S.blink<.3?abs(S.blink-.15)/.15:1;for(const e of r.marks){const o=(S.age>7?1:clamp((S.clock-e.b)*5))*lid;const[x,y]=P(e.a,m);g.save();g.translate(x,y);g.rotate(e.a+PI/2);g.fillStyle='#fff';g.beginPath();g.ellipse(0,0,w*lerp(.62,.8,W),w*lerp(.42,.76,W)*o,0,0,TAU);g.fill();
+   g.rotate(-e.a-PI/2-r.rot);const d=atan2(S.cur.y-y,S.cur.x-x),q=w*.16*(1-S.stare);g.fillStyle=AGES[7].mark;g.beginPath();g.arc(cos(d)*q,sin(d)*q,w*lerp(.25,.44,W)*o,0,TAU);g.fill();if(W>.02){g.fillStyle='#4a0519';g.beginPath();g.arc(cos(d)*q,sin(d)*q,w*.25*W*o,0,TAU);g.fill()}g.restore()}},
  ()=>{}];
 
 // a bed of ash, fixed once so it does not crawl
@@ -698,6 +706,7 @@ function disc(shrink){
    g.strokeStyle=col;g.lineWidth=col==='#ffffff'?.0056:.003;for(;S.drawn<S.copies.length;S.drawn++){const c=S.copies[S.drawn];if(!c.gl)continue;g.beginPath();putGlyph(c.gl,...P(c.a,c.r),c.s,c.a+PI/2);g.stroke()}});
   g.save();g.rotate(S.clock*.04);g.globalAlpha=(1-ease(S.hold))*.85;stamp(S.text);g.restore();g.globalAlpha=1}
  if(S.pale>.01&&S.age===5){g.globalAlpha=.68*S.pale;g.fillStyle=AGES[5].bg;g.beginPath();g.arc(0,0,EDGE[5]*1.004,0,TAU);g.fill();g.globalAlpha=1} // all we made before, switched off
+ if(S.stare>.01&&S.age<9){g.globalAlpha=.5*S.stare;g.fillStyle=AGES[7].bg;g.beginPath();g.arc(0,0,EDGE[7],0,TAU);g.fill();g.globalAlpha=1} // everything else fades while it has your eyes
  if(S.hush>.01){g.globalAlpha=.5*S.hush;g.fillStyle='#1a0f09';g.beginPath();g.arc(0,0,EDGE[3]*1.005,0,TAU);g.fill();g.globalAlpha=1}
  // night: only what the fire reaches can be seen
  if(S.dark>.01){const f=S.lit*(1+(calm?0:.025*sin(S.clock*9)+.02*sin(S.clock*23))),gr=g.createRadialGradient(0,0,f*.18,0,0,f*1.25),c=[lerp(13,7,S.sky),lerp(9,11,S.sky),lerp(8,24,S.sky)].map(Math.round);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.55,`rgba(${c},${.28*S.dark})`);gr.addColorStop(1,`rgba(${c},${S.dark*.94})`);g.fillStyle=gr;g.fillRect(-4,-4,8,8)}
@@ -815,7 +824,7 @@ function awake(){
 
 /* ---------- hands ---------- */
 let pressed=0;
-const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false};
+const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false;ptr.touch=e.pointerType==='touch'};
 cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pressed=performance.now();wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
