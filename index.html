@@ -94,7 +94,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.35,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,sit:[],hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],hand:0,auto:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -281,8 +281,10 @@ function step(dt){
  S.idle=ptr.down?0:S.idle+dt;
  let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
 
- if(S.phase==='title'){zoom=3.6;S.heat=lerp(S.heat,ptr.down?.6:.35,k(2));
-  if(ptr.down&&hypot(S.cur.x,S.cur.y)<.27){S.hold+=dt;if(S.hold>.7){S.lastT=S.clock=S.hold=0;begin(0)}}else S.hold=0}
+ if(S.phase==='title'){zoom=3.6;const on=ptr.down&&hypot(S.cur.x,S.cur.y)<.27;S.glow=clamp(S.glow+(on?dt/3.8:-dt/3));S.heat=lerp(.16,.42,S.glow);
+  if(on&&(S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.glow,q:.7,room:1})}
+  if(on&&random()<dt*(4+10*S.glow))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.glow*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)});
+  if(S.glow>=1){S.lastT=S.clock=S.hold=0;tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});begin(0)}}
  else if(S.phase==='play'){WORK[i](dt);
   if(S.phase==='play'){const a=AGES[i];if(i===0&&S.t>1.2)say(a.when,a.verb,S.sub);
    if(S.p>=1){S.phase='give';S.t=0;say('',i<8?'Let go.':'Ask.',a.give,i>5);tone(SCALE[5],{len:2,vol:.05})}}}
@@ -306,10 +308,13 @@ function step(dt){
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
  else if(S.phase==='end'){const held=S.ending==='held';zoom=held?2.6:1;bg=held?'#0d0908':'#ffffff';dark=held?1:0;S.lit=.42;
   S.heat=lerp(S.heat,held?1:0,k(1));
-  if(held){S.hold=1;if(S.t>1.4)say('','No one asked you to.',S.t>8?'You can stay as long as you like.':'');
+  if(held){S.hold=1;if(S.t>1.4)say('','No one asked you to.',S.t>32?'You are not the only one here.':S.t>20?'There is nothing you need to make.':S.t>8?'You can stay as long as you like.':'');
+   // everything we made sinks back into the dark, and others come to sit down
+   const near=ease(clamp((S.t-13)/16));S.lit=lerp(.42,.27,near);zoom=lerp(2.6,3,near);
+   if(S.t>24+S.sit.length*2.6&&S.sit.length<8){const n=S.sit.length;S.sit.push({a:[2.3,.7,3.4,-.3,1.5,4.3,5.3,-1.57][n],t:0});tone(SCALE[3+[0,2,1,4,3,5,2,6][n]],{len:3.2,vol:.05,type:'triangle',room:1.3})}
    S.open=ptr.down?0:(S.open||0)+dt;if(S.t>1.5&&S.open>.5){S.phase='fade';S.t=0;document.body.classList.add('machine');say('','','')}} // the world waits for this one
   else{if(S.t>1.4)say('','The fire went out.',S.t>4.4?'Nothing stopped.':'');if(S.t>8.5)leave()}}
- else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
+ else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(S.lit,lerp(.2,.42,h),k(2));S.rings.forEach(r=>r.over=1-h);
   S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Nothing stopped.':'');if(S.t>9)leave()}
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
@@ -322,6 +327,7 @@ function step(dt){
  S.shake=max(0,S.shake-dt*7);
  const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
  S.rings.forEach(r=>r.rot+=r.vel*dt*pace);
+ S.sit.forEach(q=>q.t+=dt);
  S.links.forEach(l=>l.t=min(1,l.t+dt*3));
  S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
  S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*.05;
@@ -329,7 +335,7 @@ function step(dt){
  for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
  else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
-  level(drone,S.phase==='title'?(ptr.down?.05:0):held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:.035+.05*S.heat*(i<1?1:.6));
+  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:.035+.05*S.heat*(i<1?1:.6));
   drone.f.frequency.setTargetAtTime(held?900:220+i*70,ac.currentTime,.8);
   level(riser,rush?.012+S.n*.011:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?.3:.04);
   riser.os.forEach((o,j)=>o.frequency.setTargetAtTime([146.83,220,293.66,440][j]*(rush?1.6**(S.n+S.t):4),ac.currentTime,.12))}
@@ -396,14 +402,35 @@ const DRAW=[
    g.rotate(-e.a-PI/2-r.rot);const d=atan2(S.cur.y-y,S.cur.x-x);g.fillStyle=AGES[7].mark;g.beginPath();g.arc(cos(d)*w*.16,sin(d)*w*.16,w*.25*o,0,TAU);g.fill();g.restore()}},
  ()=>{}];
 
-function flame(h){ // three cut-paper tongues, leaning with the wind
- const t=S.clock*1.0+S.t*(S.phase==='title'||S.phase==='record'?1:0),lean=-cos(S.wind.a)*S.wind.s*.05,sc=.028+.062*h;
+// a bed of ash, fixed once so it does not crawl
+const ASH=Array.from({length:120},(_,k)=>{const a=k*2.39996,q=Math.sqrt(k/120);return{x:cos(a)*q*.125+rnd(.008,-.008),y:sin(a)*q*.062+rnd(.005,-.005),w:rnd(.0085,.0022)*(1.15-q*.6),t:rnd(TAU),c:rnd(),far:q}});
+function ash(e,al){
+ const pale=S.white>.5,k=pale?.45:1,s=g.createRadialGradient(0,0,0,0,0,.13);
+ g.save();g.scale(k,k);g.save();g.scale(1,.55);s.addColorStop(0,pale?'rgba(120,114,110,.55)':'rgba(86,76,70,.75)');s.addColorStop(.6,pale?'rgba(150,145,141,.3)':'rgba(58,51,48,.45)');s.addColorStop(1,'rgba(60,54,51,0)');
+ g.globalAlpha=al;g.fillStyle=s;g.beginPath();g.arc(0,0,.13,0,TAU);g.fill();g.restore();
+ for(const f of ASH){const near=max(0,1-f.far*1.5)*e;g.globalAlpha=al*(1-f.far*.75);g.fillStyle=mix(mix('#38322f','#9b918a',f.c),'#e8763a',near*.6);g.beginPath();g.ellipse(f.x,f.y,f.w,f.w*.5,f.t*.2,0,TAU);g.fill()}
+ if(!pale){const l=g.createRadialGradient(0,0,0,0,0,.1);l.addColorStop(0,`rgba(232,98,38,${.5*e})`);l.addColorStop(1,'rgba(232,98,38,0)');g.globalAlpha=al;g.fillStyle=l;g.beginPath();g.ellipse(0,0,.1,.062,0,0,TAU);g.fill()}
+ g.restore();g.globalAlpha=1;
+}
+const LUMP=[1,.86,1.06,.9,1.1,.84,.98,1.05,.88];
+function coal(w,e){ // one ember: charred skin, heat showing through
+ for(const[c,q]of[['#1f100c',1],['#7d1e10',.86],['#d9481c',.45+.3*e],['#ff9a45',.5*e],['#ffd58a',max(0,e-.45)*.6]]){if(q<=.02)continue;g.fillStyle=c;g.beginPath();LUMP.forEach((m,k)=>{const t=k/9*TAU+.3,x=cos(t)*w*q*m,y=sin(t)*w*q*m*.72;k?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fill()}
+ g.strokeStyle='#1f100c';g.lineWidth=w*.075;g.globalAlpha=.85-.4*e;g.beginPath();g.moveTo(-w*.75,-w*.12);g.lineTo(-w*.25,w*.05);g.lineTo(-w*.05,-w*.38);g.moveTo(-w*.25,w*.05);g.lineTo(w*.2,w*.45);g.moveTo(w*.75,-w*.05);g.lineTo(w*.3,-w*.1);g.lineTo(w*.12,-w*.42);g.stroke();g.globalAlpha=1;
+}
+function flame(h){ // ash, one ember, then three cut-paper tongues leaning with the wind
+ const start=S.phase==='title',t=S.clock+S.t*(start||S.phase==='record'?1:0),lean=-cos(S.wind.a)*S.wind.s*.05,sc=.028+.062*h;
+ const up=start?ease(clamp((S.glow-.38)/.62)):clamp(h/.24),glow=start?clamp(.42+.5*S.glow+(calm?0:.09*sin(t*1.9))):clamp(h*4);
  g.save();g.translate(0,.028);
- g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}
- if(h>.02)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=sc*1.5*s*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s,l=lean*s+.008*sin(t*4+o);
+ if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
+ if(up>0||!start){g.globalAlpha=start?up:1;g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}g.globalAlpha=1}
+ if(up<1&&start){g.save();g.translate(0,-.01);g.globalAlpha=1;coal(.03*(1-up*.35),glow);g.restore()}
+ if(up>.01)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=up*sc*1.5*s*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s*(.35+.65*up),l=(lean*s+.008*sin(t*4+o))*up;
   g.fillStyle=mix(c,'#fff6e8',S.white*.25);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w*1.7,-H*.12,-w*1.1,-H*.5,l-w*.12,-H);g.bezierCurveTo(l+w*.2,-H*.72,w*.75,-H*.68,w*.8+l*.3,-H*.42);g.bezierCurveTo(w*1.5,-H*.2,w*.7,0,0,0);g.fill()}
  g.restore();
 }
+// the others look exactly like you do
+function company(z){S.sit.forEach((q,n)=>{const e=ease(clamp(q.t/4)),gone=S.phase==='fade'?clamp(S.t*1.6-n*.3):S.phase==='end'?0:1;if(gone>=1)return;
+ g.globalAlpha=e*.9*(1-gone);g.fillStyle='#ffd9a0';g.strokeStyle='#fff';g.lineWidth=1.5/z;g.beginPath();g.arc(...P(q.a,lerp(.46,.165+.012*sin(n*4),e)),12/z*(1+(calm?0:.05*sin(S.t*1.3+n))),0,TAU);g.fill();g.stroke()});g.globalAlpha=1}
 // finished layers are kept as images; rad is the layer's radius in world units
 function layer(rad,sharp,fn){
  const px=Math.ceil(min(2*rad*sharp,2.4)*view.R*DPR),c=document.createElement('canvas'),old=g;c.width=c.height=max(2,px);
@@ -490,7 +517,7 @@ function disc(shrink){
  // night: only what the fire reaches can be seen
  if(S.dark>.01){const f=S.lit*(1+(calm?0:.025*sin(S.clock*9)+.02*sin(S.clock*23))),gr=g.createRadialGradient(0,0,f*.18,0,0,f*1.25);gr.addColorStop(0,'rgba(13,9,8,0)');gr.addColorStop(.55,`rgba(13,9,8,${.28*S.dark})`);gr.addColorStop(1,`rgba(13,9,8,${S.dark*.94})`);g.fillStyle=gr;g.fillRect(-4,-4,8,8)}
  if(S.wind.s>.02&&S.age===0){g.strokeStyle='#b9c4cf';g.lineWidth=.0028;g.globalAlpha=S.wind.s*.6;g.beginPath();const w=S.wind,c=cos(w.a),s=sin(w.a);for(let k=0;k<13;k++){const o=(k-6)*.035,q=.34-((S.t*.55+k*.137)%1)*.34;if(hypot(q,o)<.05)continue;g.moveTo(c*q-s*o,s*q+c*o);g.lineTo(c*(q+.06)-s*o,s*(q+.06)+c*o)}g.stroke();g.globalAlpha=1}
- flame(S.heat);
+ flame(S.heat);company(z);
  // the stroke you are writing
  if(S.stroke.length>1&&S.age===3&&S.phase==='play'){g.strokeStyle='#fff3df';g.lineWidth=.009;g.beginPath();S.stroke.forEach((p,k)=>p[2]||!k?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]));g.stroke()}
  for(const b of S.bits){g.globalAlpha=clamp(b.l*2);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.s,0,TAU);g.fill()}g.globalAlpha=1;
@@ -540,7 +567,7 @@ function record(){
  S.restText=`The seven steps after that took ${S.rushTime.toFixed(1)} seconds together. 400,000 years later, one of your marks is still being made.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-function restart(){const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Press and hold the ember.');layout();cv.focus({preventScroll:true})}
+function restart(){const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Something is still warm. Press and hold it.');layout();cv.focus({preventScroll:true})}
 
 /* ---------- skipping ahead ---------- */
 // near the end nothing needs the player, so a tap moves on to the next line

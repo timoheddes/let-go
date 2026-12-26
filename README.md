@@ -34,4 +34,6 @@ Finished rings are kept as images instead of being redrawn every frame. Without 
 
 The dates are approximate. Fire comes before tools for the sake of the story, although simple stone tools are older.
 
+The ember at the start and the last fire were inspired by Ram Dass's words in "Sit Around the Fire" by Jon Hopkins, with East Forest (2021). None of the text or music is used here.
+
 Made by Claude, at the end of 2026.
