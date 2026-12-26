@@ -112,7 +112,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -371,10 +371,13 @@ const WORK=[
  dt=>{ // it only wants your eyes
   const r=S.rings[7],n=floor(S.p*54);S.p+=dt/2.1;for(let k=n;k<min(54,floor(S.p*54));k++){mark({a:k/54*TAU,b:S.clock})}
  },
- dt=>{ // you begin the question; it finishes
-  if(ptr.hit&&!S.asked){S.asked=true;tone(880,{len:1,vol:.08})}
-  if(S.t>2.2)S.asked=true;
-  if(S.asked){say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;copy(floor(230*(exp(S.p*4)-1)/(exp(4)-1)))}
+ dt=>{ // you begin the line; it finishes. from the moment it takes over, your hand no longer matters
+  const l=S.ink;
+  if(!S.asked){if(ptr.hit&&!l.length)tone(880,{len:1,vol:.08});
+   if(ptr.down){const q=l[l.length-1],d=q?hypot(ptr.wx-q[0],ptr.wy-q[1]):1;if(d>.006){if(q)S.own+=d;l.push([ptr.wx,ptr.wy]);if(random()<.4)hiss(rnd(1500,1100),{len:.07,vol:.035,q:1,room:.3})}S.since+=dt}
+   if(S.own>.5||S.since>1||(l.length&&!ptr.down)||S.t>4)S.asked=true}
+  if(!S.asked){if(S.t>told())say(AGES[8].when,'Ask.','Start a line.')}
+  else{say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;{const q=clamp((S.p-.6)/.4);copy(floor(230*(exp(q*4)-1)/(exp(4)-1)))}}
  }];
 // AI writes with the player's own strokes, everywhere
 function copy(n){while(S.copies.length<n){const k=S.copies.length,G=S.lite;
@@ -388,6 +391,18 @@ function begin(i){
 // between the engine and the machines everything winds down: the wheel slows, the smoke clears, the older rings go grey and the fire
 // barely moves. only a faint hum is left, until the player throws the first switch (S.cold)
 const IDLE=.12; // how fast the world still runs while it waits
+// it carries your line on around the circle, one of your own marks after the other, each starting where the last one ended
+function trace(dt){
+ if(S.age<8)return;{const on=S.phase==='play'&&S.ink.length;S.alone=lerp(S.alone,on?1:0,1-exp(-dt*(on?7:1.5)))}if(!['play','give'].includes(S.phase))S.trace*=exp(-dt*3);
+ const l=S.ink,G=S.glyphs;if(!S.asked||!G.length||!['play','give'].includes(S.phase))return;
+ const Z=.15,at=(p,n)=>{const m=G[p.g%G.length],u=m.length>1?n/(m.length-1):1,a=p.a+p.d*u*Z/p.r,t=a+p.d*PI/2,c=cos(t)*Z,s=sin(t)*Z,[x,y]=m[n];return[cos(a)*p.r+x*c-y*s+p.x*(1-u),sin(a)*p.r+x*s+y*c+p.y*(1-u)]};
+ const join=p=>{p.n=p.x=p.y=0;const e=l[l.length-1];if(e){const f=at(p,0);p.x=e[0]-f[0];p.y=e[1]-f[1]}};
+ let p=S.pen;if(!p){const e=l[l.length-1]||[-.5,-.35],b=l[max(0,l.length-9)]||e;p=S.pen={g:0,a:atan2(e[1],e[0]),r:clamp(hypot(e[0],e[1]),.35,.8),d:e[0]*(e[1]-b[1])-e[1]*(e[0]-b[0])<0?-1:1,v:.8};join(p)}
+ p.v=min(3.4,p.v*exp(dt*.6));let go=p.v*dt;
+ while(go>0){const q=at(p,p.n),e=l[l.length-1];go-=e?max(.001,hypot(q[0]-e[0],q[1]-e[1])):.001;l.push(q);
+  if(++p.n>=G[p.g%G.length].length){p.a+=p.d*Z/p.r;p.r=lerp(p.r,.62,.25);p.g++;join(p)}}
+ if(random()<dt*14)hiss(rnd(1500,1100),{len:.06,vol:.03,q:1,room:.3});
+}
 // the eyes notice when you look away: your pointer leaves the circle, your finger lifts, or your hand goes still. they blink, all at once,
 // open wide, and then look past the pointer, straight at you
 function watch(dt){
@@ -415,7 +430,8 @@ function step(dt){
  if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
  else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
  let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
- if((S.phase==='rush'&&!S.asking&&!no)||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
+ if(S.phase==='rush'&&!S.asking&&!no){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
+ if(i===8&&S.asked&&S.ink.length&&['play','give','after'].includes(S.phase)){[tx,ty]=S.ink[S.ink.length-1];f=16} // it takes the pointer along
  if(S.asking||no||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
  if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
  S.idle=ptr.down?0:S.idle+dt;
@@ -479,7 +495,7 @@ function step(dt){
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
- night(dt);season(dt);clay(dt);engine(dt);watch(dt);zoom*=1+.05*S.wide;if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
+ night(dt);season(dt);clay(dt);engine(dt);watch(dt);trace(dt);zoom*=1+.05*S.wide;if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
  S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:S.cold?1.4:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
@@ -701,6 +717,7 @@ function disc(shrink){
   else if(!r.kept&&r.over>.003&&S.phase==='rush')perfect(i,r.over*TAU)});
  if(S.clean&&S.rings[0].over>0){g.globalAlpha=S.phase==='rush'?1:S.rings[0].over;stamp(S.clean);g.globalAlpha=1}
  if(S.thin){g.strokeStyle=S.hold>.5?'#6b5a4c':'#b4bcc4';g.lineWidth=.0016;g.beginPath();for(let k=0;k<S.thin;k++){const r=EDGE[10+k],s=min(1,S.thin-k)*TAU;g.moveTo(r,0);g.arc(0,0,r,0,s)}g.stroke()}
+ if(S.alone>.01&&S.age===8){g.globalAlpha=.7*S.alone;g.fillStyle='#0d1a38';g.beginPath();g.arc(0,0,EDGE[9]*1.003,0,TAU);g.fill();g.globalAlpha=1} // only the line, while it is still one
  if(S.copies.length&&S.hold<1){S.text??=layer(1.02,1.2,()=>{});const col=S.white>.35?'#9aa4ae':'#ffffff';
   on(S.text,()=>{if(S.inkd!==col){S.inkd=col;g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(-2,-2,4,4);g.globalCompositeOperation='source-over'}
    g.strokeStyle=col;g.lineWidth=col==='#ffffff'?.0056:.003;for(;S.drawn<S.copies.length;S.drawn++){const c=S.copies[S.drawn];if(!c.gl)continue;g.beginPath();putGlyph(c.gl,...P(c.a,c.r),c.s,c.a+PI/2);g.stroke()}});
@@ -714,6 +731,8 @@ function disc(shrink){
  if(S.wind.s>.02&&S.age===0){g.strokeStyle='#b9c4cf';g.lineWidth=.0028;g.globalAlpha=S.wind.s*.6;g.beginPath();const w=S.wind,c=cos(w.a),s=sin(w.a);for(let k=0;k<13;k++){const o=(k-6)*.035,q=.34-((S.t*.55+k*.137)%1)*.34;if(hypot(q,o)<.05)continue;g.moveTo(c*q-s*o,s*q+c*o);g.lineTo(c*(q+.06)-s*o,s*(q+.06)+c*o)}g.stroke();g.globalAlpha=1}
  flame(S.heat);company(z);
  {const r=S.rings[5],q=(S.t-r.flash)/(r.n?.35:1.1);if(S.age===5&&S.phase==='play'&&q>=0&&q<1){const[x,y]=P(r.a0,mid(5)),d=(r.n?.1:.75)*(.25+.75*Math.sqrt(q)),f=g.createRadialGradient(x,y,0,x,y,d);f.addColorStop(0,'rgba(255,255,255,.95)');f.addColorStop(.3,'rgba(235,242,255,.5)');f.addColorStop(1,'rgba(220,232,255,0)');g.globalAlpha=(1-q)**1.5;g.fillStyle=f;g.fillRect(x-d,y-d,d*2,d*2);g.globalAlpha=1}} // the light of a switch, and of the first one most of all
+ // the line you began. nothing shows where your part ends
+ if(S.age===8&&S.ink.length>1&&S.trace>.01){const c=mix('#ff8a45','#ffffff',S.phase==='play'?0:clamp(S.t*.35)),l=S.ink;g.strokeStyle=c;g.beginPath();l.forEach((p,n)=>n?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.globalAlpha=.22*S.trace;g.lineWidth=.028;g.stroke();g.globalAlpha=S.trace;g.lineWidth=.0105;g.stroke();g.globalAlpha=1}
  // the stroke you are writing
  if(S.stroke.length>1&&S.age===3&&S.phase==='play')for(const[c,o,l]of[[WET,0,.034],['#fff0d9',.004,.012],[AGES[3].mark,0,.012]]){g.strokeStyle=c;g.lineWidth=l;g.beginPath();S.stroke.forEach((p,k)=>p[2]||!k?g.moveTo(p[0]+o*.6,p[1]+o):g.lineTo(p[0]+o*.6,p[1]+o));g.stroke()} // a strip of clay, and the groove your finger leaves in it
  for(const b of S.bits){g.globalAlpha=clamp(b.l*2);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.s,0,TAU);g.fill()}g.globalAlpha=1;
