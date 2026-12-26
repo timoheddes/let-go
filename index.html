@@ -37,6 +37,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #record i{display:block;height:9px;min-width:2px;background:var(--c)}
 #record li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #record p{margin:0;font-size:15px}
+#record #rest{min-height:2.8em;text-wrap:balance} /* two lines, so nothing moves between the charts */
 #record header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:-12px}
 #record #flip{font-size:15px;border-color:transparent;padding:0 12px;margin-right:-12px;text-decoration:underline;text-underline-offset:3px;visibility:hidden}
 #chart{position:relative;flex:none}
@@ -565,7 +566,7 @@ const GROW=8.5, DOUBLINGS=16; // seconds the second bar grows for, and how many 
 function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
  el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
- $('measure').textContent=st>1?'Side by side':'How long each age lasted';
+ $('measure').textContent=st>1?'':'How long each age lasted';
  $('flip').textContent=st>1?'Your nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
  if(st<2){$('rest').textContent=S.restText;$('rest').style.visibility=''}
  if(st===0)bars.forEach(b=>b.style.transform='');
@@ -577,7 +578,7 @@ function grow(){
  $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
  if(C.t>=GROW){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
-  $('rest').style.visibility='';$('rest').textContent='This is only a guess. It assumes each step makes the next one easier. Your bar is drawn one pixel wide, so you can still find it.'}
+  $('rest').style.visibility='';$('rest').textContent='Your bar is drawn one pixel wide, so you can still find it.'}
 }
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;
  if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
