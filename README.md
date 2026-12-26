@@ -12,6 +12,12 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 It works with a mouse, touch, or by holding the space bar.
 
+## Start at a later age
+
+Add `?age=` to the address to skip ahead, for example `?age=5` or `?age=engines`. This is meant for testing.
+
+It takes a number from 1 to 9 or a name: `fire`, `blades`, `farming`, `writing`, `engines`, `computers`, `networks`, `phones`, `ai`. The parts after that are `allow`, `silence`, `epilogue` and `last`.
+
 ## How it is made
 
 Everything is in `index.html`: one canvas, plain JavaScript, and sound generated with Web Audio. The only thing loaded from outside is two Google Fonts, and the game falls back to system fonts offline.
