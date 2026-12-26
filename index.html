@@ -103,7 +103,7 @@ const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 // after us: [seconds, when, words, second line, generations passed]
 const BEYOND=[[5,'the next day','It made a better version of itself.','',1],[4.4,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
- [6.4,'a year later','','It stopped explaining.',.35],[13.4,'100 years later','It turned off the lights.','It doesn\u2019t need them.',.4],[8,'10,000 years later','It forgot there was a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
+ [6.4,'a year later','','It stopped explaining.',.35],[13.4,'100 years later','It turned off the lights.','It doesn\u2019t need them.',.4],[8,'10,000 years later','It forgot there was once a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
 // how long the line after each age stays, in seconds. early ones need time to sink in
 const LINGER=[5.7,5.5,5.1,5.1,5,4.5,4.9,.4,.4];
 // and how long the promise before it stays. the gestures speed up, the words stay readable
@@ -203,6 +203,12 @@ const VOICE=[
  (t,n)=>tone(SCALE[8+(n*3)%6],{at:t,len:.3,vol:.022}),
  (t,n)=>tone(SCALE[10+(n*2)%4],{at:t,len:.1,vol:.016,type:'triangle'}),
  (t,n)=>tone(SCALE[9+(n*5)%7],{at:t,len:.07,vol:.018})];
+// once everything is taken care of, the fire is the only thing still moving. it interrupts, so this does not look like the end
+const SPUTTER=[5.4,6.3,10,13.5,16.5]; // seconds into the silence
+function sputter(){
+ S.sag=.55;hiss(2600,{len:.09,vol:.3,q:1.2,room:.6});hiss(900,{len:.5,vol:.09,q:.7,room:1});
+ if(!calm)for(let n=0;n<9;n++)S.bits.push({x:rnd(.02,-.02),y:-.02,vx:rnd(.09,-.09),vy:rnd(-.08,-.22),l:rnd(1.5,.7),c:'#e8602a',s:rnd(.005,.002)});
+}
 function beats(){
  if(!ac||ac.state!=='running'||S.go<.5)return;const now=ac.currentTime,quiet=['title','silence','end','fade','beyond','record'].includes(S.phase);
  if(random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*(S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1),q:1.4});
@@ -372,8 +378,9 @@ function step(dt){
  else if(S.phase==='silence'){
   zoom=1;bg='#ffffff';const hot=ptr.down&&hypot(S.cur.x,S.cur.y)*S.zoom<.34;
   S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));
-  if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>8)S.heat=max(0,S.heat-dt*.026);
-  if(S.hold>.04)say('','','');else if(S.t>10.5)say('','','The fire is burning low.');else if(S.t>3)say('','','Everything is taken care of.');
+  if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>SPUTTER[0]){S.heat=max(0,S.heat-dt*.026);
+   if(SPUTTER.some(a=>S.t>=a&&S.t-dt<a))sputter()}
+  if(S.hold>.04)say('','','');else if(S.t>3)say('','Everything is taken care of.',S.t>6.8?'The fire is burning low.':'');
   const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
   if(S.hold>=1){S.phase='end';S.ending='held';S.t=0;face(false)}
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
@@ -395,7 +402,7 @@ function step(dt){
  S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
  S.dark=lerp(S.dark,dark,k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
  if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
- S.shake=max(0,S.shake-dt*7);
+ S.shake=max(0,S.shake-dt*7);S.sag=max(0,(S.sag||0)-dt*.6);
  const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
  S.rings.forEach(r=>r.rot+=r.vel*dt*pace*S.go);
  S.sit.forEach(q=>q.t+=dt);
@@ -491,6 +498,7 @@ function coal(w,e){ // one ember: charred skin, heat showing through
  g.strokeStyle='#1f100c';g.lineWidth=w*.075;g.globalAlpha=.85-.4*e;g.beginPath();g.moveTo(-w*.75,-w*.12);g.lineTo(-w*.25,w*.05);g.lineTo(-w*.05,-w*.38);g.moveTo(-w*.25,w*.05);g.lineTo(w*.2,w*.45);g.moveTo(w*.75,-w*.05);g.lineTo(w*.3,-w*.1);g.lineTo(w*.12,-w*.42);g.stroke();g.globalAlpha=1;
 }
 function flame(h){ // ash, one ember, then three cut-paper tongues leaning with the wind
+ h*=1-(S.sag||0);
  const start=S.phase==='title',t=S.clock+S.t*(start||S.phase==='record'?1:0),lean=-cos(S.wind.a)*S.wind.s*.05,sc=.028+.062*h;
  const up=start?ease(clamp((S.glow-.38)/.62)):clamp(h/.24),glow=start?clamp((.42+.5*S.glow+(calm?0:.09*sin(t*1.9)))*ease(clamp((S.dawn-.8)/2))+.4*sin(PI*clamp((S.dawn-FLARE)/2.4))):clamp(h*4);
  g.save();g.translate(0,.028);
@@ -675,7 +683,7 @@ function answer(ok){
 /* ---------- skipping ahead ---------- */
 // near the end nothing needs the player, so a tap moves on to the next line
 function beat(){const t=S.t,at=(...a)=>S.phase+S.seg+':'+a.filter(x=>t>x).length;
- return S.phase==='silence'?at(3,10.5):S.phase==='end'?at(1.4,4.4):S.phase==='fade'?at(2.4,5):S.phase==='beyond'?S.seg===NIGHT?at(4,8.2):S.seg===SHAPE?at(2,8.5):at():''}
+ return S.phase==='silence'?at(3,6.8):S.phase==='end'?at(1.4,4.4):S.phase==='fade'?at(2.4,5):S.phase==='beyond'?S.seg===NIGHT?at(4,8.2):S.seg===SHAPE?at(2,8.5):at():''}
 function tap(x,y){
  if(S.phase==='record'){chartTap();return}
  const b=beat();if(!b||S.skip||(S.phase==='end'&&S.ending==='held'))return;
