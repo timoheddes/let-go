@@ -112,7 +112,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -273,6 +273,20 @@ function clay(dt){
  if(S.dry>.15&&S.dry<1&&random()<dt*9)hiss(rnd(4200,2400),{len:.014,vol:rnd(.09,.03),q:8,room:.8}); // it ticks as it dries
  if((was<1&&S.dry===1)||(ptr.hit&&S.dry===1)){tone(587,{len:.13,vol:.07,type:'triangle',to:560,room:1});tone(1580,{len:.05,vol:.03,room:1})} // knock on it: it is hard now
 }
+// the fifth age is the first thing stronger than you: it takes your hand along, does not stop for you, and dirties the sky
+const TAKES=.45; // how far you have to turn it before it turns by itself
+function engine(dt){
+ if(S.age<4)return;const k=v=>1-exp(-dt*v),r=S.rings[4],here=S.age===4,play=here&&S.phase==='play',motor=here&&!!r.spin&&S.phase!=='after',q=clamp((S.p-TAKES)/(1-TAKES));
+ if(motor)S.wheel=lerp(S.wheel,r.spin*(play?lerp(4.6,10,q):11)*(calm?.35:1),k(1.3));
+ else S.wheel*=exp(-dt*(play?.7:1.1)); // it slows to the pace it will keep for good
+ if(abs(S.wheel)<.001)S.wheel=0;
+ const turned=S.wheel*dt,was=floor(S.turn/(TAU/8));r.rot+=turned;S.turn+=abs(turned);
+ S.soot=lerp(S.soot,play?S.p*.8:here?1:0,k(here?1.2:2.5));
+ if(motor&&play&&ptr.down){const[x,y]=[S.cur.x,S.cur.y],c=cos(turned),n=sin(turned);S.cur.x=x*c-y*n;S.cur.y=x*n+y*c} // your hand is taken along
+ const b=floor(S.turn/(TAU/8));if(here&&b!==was&&abs(S.wheel)>.3){const v=clamp(abs(S.wheel)/7);
+  hiss(b%2?760:300,{len:.1,vol:.12+.2*v,q:2.6,room:.5});if(b%2)tone(74,{len:.12,vol:.12+.14*v,to:44,room:.3});if(motor&&!calm)S.shake=max(S.shake,.22+.2*v);
+  for(let n=motor?2:b%2;n>0;n--)S.smoke.push({a:rnd(TAU),r:EDGE[5]+rnd(.03),l:rnd(1.25,.8)})}
+}
 function stars(z){
  const turn=calm?0:S.clock*.028,trail=calm?0:.025*S.p;g.lineCap='round';
  for(const q of STARS){const a=q.a+turn,rad=q.r*EDGE[1],y=cy+sin(a)*rad*z;if(y>H||y<0)continue;
@@ -331,12 +345,13 @@ const WORK=[
    tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})} // and is pressed in where it lands
   S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2.2));
  },
- dt=>{ // put your shoulder to the wheel; halfway through it stops needing you
-  const a=atan2(ptr.wy,ptr.wx),r=S.rings[4];let d=0;if(ptr.down){if(S.lastA!==null)d=wrap(a-S.lastA);S.lastA=a}else S.lastA=null;
-  d=clamp(d,-.6,.6);S.turn+=d;const pull=S.p>.45?dt*(S.p*7):0;r.spin=r.spin||Math.sign(d);r.rot+=d+pull*(r.spin||1);
-  const was=floor(S.p*48);S.p+=abs(d)/(TAU*3.6)+pull/(TAU*6);
-  for(let k=was;k<min(48,floor(S.p*48));k++){mark({a:k/48*TAU});hiss(k%4?700:280,{len:.09,vol:.28,q:4});
-   if(k%3===0)S.smoke.push({a:rnd(TAU),r:EDGE[5]+.02,l:1})}
+ dt=>{ // put your shoulder to the wheel. it is heavy, and halfway through it stops needing you
+  const a=atan2(ptr.wy,ptr.wx),motor=S.p>TAKES,was=floor(S.p*48);let d=0;if(ptr.down){if(S.lastA!==null)d=clamp(wrap(a-S.lastA),-.6,.6);S.lastA=a}else S.lastA=null;
+  if(!motor&&ptr.down)S.wheel=lerp(S.wheel,d/max(dt,.001),1-exp(-dt*lerp(1.1,3.4,S.p/TAKES)));
+  S.p=min(1,S.p+abs(S.wheel)*dt/(TAU*(motor?3.6:2.5)));
+  if(!motor&&S.p>TAKES){S.rings[4].spin=Math.sign(S.wheel)||1;tone(587,{len:1.5,vol:.035,to:600,room:1.8});tone(698,{len:1.5,vol:.03,to:712,room:1.8});hiss(3000,{len:1.3,vol:.1,q:.7,room:1.2})} // steam: from here on it turns by itself
+  if(!motor&&ptr.down&&abs(S.wheel)<2.6&&(S.creak=(S.creak||0)-dt)<0){S.creak=rnd(.75,.4);tone(rnd(88,70),{len:.35,vol:.06,type:'sawtooth',to:58,room:.4});hiss(240,{len:.3,vol:.12,q:7,room:.4})}
+  for(let k=was;k<min(48,floor(S.p*48));k++)mark({a:k/48*TAU});
  },
  ()=>{ // one switch, then two, then four
   if(!ptr.hit)return;const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;
@@ -448,7 +463,7 @@ function step(dt){
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
  else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
 
- night(dt);season(dt);clay(dt);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
+ night(dt);season(dt);clay(dt);engine(dt);if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
  S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
@@ -460,7 +475,7 @@ function step(dt){
  S.sit.forEach(q=>q.t+=dt);
  S.links.forEach(l=>l.t=min(1,l.t+dt*3));
  S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
- S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*.05;
+ S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*(.05+.07*S.soot);
  if(S.ending==='out'&&S.phase==='end'&&S.t<3&&random()<.3)S.bits.push({x:rnd(.004,-.004),y:-.03,vx:rnd(.01,-.01),vy:-.1,l:1.4,c:'#9aa0a6',s:.004});
  for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
@@ -643,7 +658,8 @@ function darkness(){
 function disc(shrink){
  const z=R*S.zoom*shrink,sh=calm?0:S.shake*4;g.save();{const k=S.kick?-9*S.kick.v:0;g.translate(cx+rnd(sh,-sh)*.5+k*cos(S.kick?.a||0),cy+rnd(sh,-sh)*.5+k*sin(S.kick?.a||0))}g.scale(z,z);g.lineCap='round';g.lineJoin='round';
  const L=AGES[S.age],top=S.phase==='title'?-1:S.age;
- for(const s of S.smoke){g.globalAlpha=s.l*.3;g.fillStyle='#201f24';g.beginPath();g.arc(...P(s.a,s.r),.02+.05*(1-s.l),0,TAU);g.fill()}g.globalAlpha=1;
+ for(const s of S.smoke){const[x,y]=P(s.a,s.r),q=(.035+.085*(1.2-s.l))*(1+.9*S.soot),c=rgb(mix('#17151a','#8a7d75',S.soot)),f=g.createRadialGradient(x,y,0,x,y,q); // soft, or it looks like bubbles
+  f.addColorStop(0,`rgba(${c},.5)`);f.addColorStop(.5,`rgba(${c},.24)`);f.addColorStop(1,`rgba(${c},0)`);g.globalAlpha=clamp(s.l)*(.75+.25*S.soot);g.fillStyle=f;g.fillRect(x-q,y-q,q*2,q*2)}g.globalAlpha=1;
  for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&S.phase==='play'?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
   g.save();g.rotate(r.rot);
   if(S.age>i+(i===2?1:0)||(moving&&born===1)){r.img??=layer(full*1.05,i<3?2.6:1,()=>ring(i,full,!moving));stamp(r.img);if(moving){g.fillStyle=g.strokeStyle=AGES[i].mark;DRAW[i](r,a,full)}}
