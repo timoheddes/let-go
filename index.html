@@ -470,6 +470,7 @@ function step(dt){
   if(L[4]&&S.said.length<=n){ // it waits for an answer, and the wait is measured
    if(!S.asking){S.asking=true;S.wait=0;ask(L[4]);tone(SCALE[8],{len:.5,vol:.05});tone(SCALE[10],{at:ac?ac.currentTime+.12:0,len:.7,vol:.045})}
    S.wait+=dt;S.t=0}
+  breathe();
   if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no has worked
    if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],'','Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
   else say(L[0],L[1],'',true);
@@ -820,6 +821,11 @@ const OVERRULED=2.8; // seconds "Someone else allowed it" stays
 const STILL=[2.5,1.8,1.2,.5]; // seconds the world stands still after your first no, your second, and so on
 // the button never moves. on the fourth ask it says something else
 function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
+// after a no the request keeps breathing while everything else stands still. whole breaths only, so it ends clear, just as someone else allows it
+function breathe(){
+ const left=S.pause-OVERRULED,all=HALT+(STILL[S.no-1]||0);
+ $('verb').style.opacity=left>0?1-.2*(1-cos(TAU*max(1,Math.round(all/1.15))*(1-left/all))):'';
+}
 function answer(ok){
  if(!S.asking||S.wait<.25)return;
  S.asking=false;S.said.push(S.wait);$('ask').classList.remove('on');ptr.down=ptr.space=false;
