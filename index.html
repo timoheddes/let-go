@@ -29,7 +29,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #ask button{width:148px;padding:0 8px;font-size:17px}
 #yes{background:var(--ink);color:var(--paper);border-color:var(--ink)}#yes:hover{opacity:.82}
 #mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px}
-#record{position:fixed;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
+#record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
 #record ol{list-style:none;margin:0;padding:0;font-size:15px}
@@ -42,12 +42,11 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #chart{position:relative;flex:none}
 #rows span{transition:opacity .7s}#rows i{transform-origin:0 0}
 .sum #rows span{opacity:0}.sum #rows i{transition:transform 1.7s cubic-bezier(.6,0,.2,1)}
-#steps{position:absolute;inset:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 30px auto 30px;gap:4px 12px;align-content:center;font-size:16px;opacity:0;pointer-events:none}
-#steps dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-#steps dt:nth-of-type(2),#steps #count{margin-top:20px}
-#steps b{grid-column:1/-1;height:30px;width:100%;transform-origin:0 0}
+#beside{position:absolute;inset:0;display:grid;grid-template-rows:auto 30px auto 30px;gap:4px;align-content:center;font-size:16px;opacity:0;pointer-events:none}
+#beside span:nth-of-type(2){margin-top:20px}
+#beside b{height:30px;width:100%;transform-origin:0 0}
 #its{background:currentColor}
-.grow #steps{opacity:1}.grow #rows{visibility:hidden}
+.grow #beside{opacity:1}.grow #rows{visibility:hidden}
 #record div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 #record small{font-size:15px;opacity:.8}
 @media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
@@ -59,7 +58,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally"></h2><header><p id="measure"></p><button id="flip"></button></header>
-<div id="chart"><ol id="rows"></ol><dl id="steps"><dt>Everything you did</dt><dd>9 steps</dd><b id="ours"></b><dt>What it did next</dt><dd id="count"></dd><b id="its"></b></dl></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
+<div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
 </section>
 <script>
 {
@@ -561,29 +560,28 @@ function finish(){
 
 /* ---------- the record ---------- */
 const HUES=['#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'];
-const COUNT=13, DOUBLINGS=40; // seconds the second bar grows for, and how many times it doubles
+const GROW=8.5, DOUBLINGS=16; // seconds the second bar grows for, and how many times it doubles: enough to leave ours under a pixel
 // first how long our nine ages took, then the same nine as one bar beside everything after
 function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
  el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
- $('measure').textContent=st>1?'How many steps each took':'How long each age lasted';
+ $('measure').textContent=st>1?'Side by side':'How long each age lasted';
  $('flip').textContent=st>1?'Your nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
  if(st<2){$('rest').textContent=S.restText;$('rest').style.visibility=''}
  if(st===0)bars.forEach(b=>b.style.transform='');
  if(st===1){const box=$('chart').getBoundingClientRect(),to=$('ours').getBoundingClientRect();bars.forEach((b,i)=>{const f=b.getBoundingClientRect();b.style.transform=`translate(${box.left+box.width*i/9-f.left}px,${to.top-f.top}px) scale(${box.width/9/f.width},${to.height/f.height})`})}
- if(st>1){C.t=st===3?COUNT:0;$('rest').style.visibility=st===2?'hidden':'';grow()}
+ if(st>1){C.t=st===3?GROW:0;$('rest').style.visibility=st===2?'hidden':'';grow()}
 }
 function grow(){
- const C=S.chart,n=2**(DOUBLINGS*clamp(C.t/COUNT)**2.2),top=max(9,n),w=$('chart').clientWidth||1;
+ const C=S.chart,n=2**(DOUBLINGS*clamp(C.t/GROW)**2.2),top=max(9,n),w=$('chart').clientWidth||1;
  $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
- $('count').textContent=floor(n).toLocaleString('en')+(n<2?' step':' steps');
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
- if(C.t>=COUNT){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
+ if(C.t>=GROW){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
   $('rest').style.visibility='';$('rest').textContent='This is only a guess. It assumes each step makes the next one easier. Your bar is drawn one pixel wide, so you can still find it.'}
 }
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;
  if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
-function chartTap(){const C=S.chart;if(!C||S.t<1.5)return;if(C.st===0&&!S.seen)chart(calm?3:1);else if(C.st===2)C.t=COUNT}
+function chartTap(){const C=S.chart;if(!C||S.t<1.5)return;if(C.st===0&&!S.seen)chart(calm?3:1);else if(C.st===2)C.t=GROW}
 function record(){
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t),nf=n=>n.toLocaleString('en');
  $('tally').textContent=`Your hand made ${nf(S.hand)} marks. ${nf(S.auto)} made themselves.`;
