@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Let go</title>
+<meta name="claude:search" content="A short abstract browser game about human history, played around a single fire. You hold, strike, sow, write, turn and switch, and after each age you let go so the world can do it for you. Each age becomes a painted ring, thinner and faster than the last, from fire to AI. An interactive art piece with generated sound. It ends in a bleak epilogue where the machine keeps improving itself without us, then a portrait of your play. About three minutes long.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica&family=Inter+Tight:wght@400;500&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0d0908;color-scheme:dark}
+body{--ink:#f3e4cf;color:var(--ink);font:18px/1.4 "IM Fell DW Pica",Georgia,serif;-webkit-user-select:none;user-select:none}
+body.machine{font-family:"Inter Tight",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
+#words{position:fixed;left:16px;right:16px;bottom:0;height:150px;text-align:center;pointer-events:none}
+#words p{margin:0;transition:opacity .5s}
+#date{font-size:16px;opacity:.8;min-height:22px}
+#verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:58px}
+#line{font-size:19px;min-height:27px}
+.machine #verb{font-weight:500;letter-spacing:-.02em}
+.fast #words p{transition:none}
+button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--paper,#0d0908)}
+button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
+#mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px}
+#record{position:fixed;display:none;flex-direction:column;justify-content:center;gap:16px;opacity:0;transition:opacity 1.6s}
+#record.on{opacity:1}
+#record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
+#record ol{list-style:none;margin:0;padding:0;font-size:15px}
+#record li{display:grid;grid-template-columns:84px minmax(0,1fr) 52px;gap:10px;align-items:center;line-height:1.65}
+#record i{display:block;height:9px;min-width:2px;background:var(--c)}
+#record li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#record p{margin:0;font-size:15px}
+#record button{align-self:flex-start}
+@media(max-width:760px){#record{gap:8px}#record li{line-height:1.42;font-size:14px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="Let go, an abstract game around a fire. Press and hold with a pointer, or hold the space bar."></canvas>
+<div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p></div>
+<button id="mute" aria-pressed="false">Sound on</button>
+<section id="record" aria-label="What you held">
+<h2 id="tally"></h2><p>How long each age lasted</p><ol id="rows"></ol><p id="rest"></p><button id="again">Begin again</button>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id), cv=$('c');
+let g=cv.getContext('2d'); // swapped briefly while a finished layer is painted to its own canvas
+const TAU=Math.PI*2, {sin,cos,abs,min,max,PI,hypot,atan2,floor,random,exp}=Math;
+const clamp=(x,a=0,b=1)=>min(b,max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
+const rnd=(a=1,b=0)=>b+(a-b)*random(), ease=t=>t*t*(3-2*t);
+const wrap=a=>{a=(a+PI)%TAU;return(a<0?a+TAU:a)-PI};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);return'#'+a.map((v,i)=>Math.round(lerp(v,b[i],clamp(t))).toString(16).padStart(2,'0')).join('')};
+
+/* ---------- the ages ---------- */
+// fill: ring colour, mark: what is made on it, bg: the world outside it
+const AGES=[
+ {name:'Fire',when:'400,000 years ago',verb:'Hold.',give:'The stones will keep it.',after:'You slept through the night.',fill:'#4a160c',mark:'#f2a03d',bg:'#0d0908'},
+ {name:'Tools',when:'300,000 years ago',verb:'Strike.',give:'The edge will do the cutting.',after:'Your hands grew softer.',fill:'#9c3520',mark:'#ecd7b4',bg:'#1a0f0c'},
+ {name:'Farming',when:'12,000 years ago',verb:'Sow.',give:'The field will feed you.',after:'You stopped walking.',fill:'#dba43e',mark:'#2c5531',bg:'#2b1911'},
+ {name:'Writing',when:'5,000 years ago',verb:'Write.',give:'The clay will remember.',after:'You were free to forget.',fill:'#e9cdae',mark:'#54200f',bg:'#49301f'},
+ {name:'Engines',when:'250 years ago',verb:'Turn.',give:'The engine will not tire.',after:'You learned to keep its hours.',fill:'#201f24',mark:'#dc3a2b',bg:'#665a52'},
+ {name:'Computers',when:'80 years ago',verb:'Switch.',give:'It will count for you.',after:'You stopped checking.',fill:'#2142ba',mark:'#f5f1e6',bg:'#a3b0c4'},
+ {name:'Networks',when:'35 years ago',verb:'Connect.',give:'It will find them for you.',after:'No one was far away.',fill:'#a4caec',mark:'#17379c',bg:'#c6d3e0'},
+ {name:'Phones',when:'20 years ago',verb:'Look.',give:'It knows what you like.',after:'',fill:'#f4b6c3',mark:'#bd1c4b',bg:'#e2e6eb'},
+ {name:'AI',when:'4 years ago',verb:'Ask.',give:'It learned from your hand.',after:'',fill:'#e4e8ea',mark:'#6d7681',bg:'#eff1f2'}];
+// after AI nothing waits for you. ring: which old age gets rewritten
+const LAST=[['last year','Let it write.',3],['last spring','Let it count.',5],['last month','Let it answer them.',6],['last week','Let it build.',4],['yesterday','Let it grow.',2],['this morning','Let it make the tools.',1],['just now','Let it decide.',0]];
+const Q=.78, EDGE=[.07]; for(let i=0,w=.21;i<16;i++,w*=Q)EDGE.push(EDGE[i]+w);
+const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
+
+// after us: [seconds, when, words, second line, generations passed]
+const BEYOND=[[3.6,'tomorrow','It made a better one.','',1],[2.7,'the day after','That one made a better one.','',1],[1.7,'','And that one.','',1],[1.1,'','And that one.','',1],[.75,'','And that one.','',1],
+ [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
+ [5.5,'next year','','It stopped explaining.',.35],[8,'100 years from now','It turned off the lights.','They were for us.',.4],[8,'10,000 years from now','There was a fire in here somewhere.','',.45],[15,'400,000 years from now','There is a shape it still makes.','It does not know why.',.35]];
+const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger each generation is than the last
+
+/* ---------- state ---------- */
+let S;
+const fresh=()=>({phase:'title',age:0,t:0,clock:0,p:0,zoom:3.6,heat:.35,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+ cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
+ bits:[],hand:0,auto:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
+const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
+let W,H,DPR,cx,cy,R, view={cx:0,cy:0,R:1};
+
+function size(){
+ DPR=min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;layout(true);
+ if(S){S.rings.forEach(r=>{r.img=null;r.kept=false});S.gens=[];S.web=S.clean=S.text=S.inkd=null;S.drawn=0}
+}
+function layout(snap){
+ const rec=S&&S.phase==='record', n=$('record').style;
+ if(rec&&W>760){view={R:min(W*.25,H*.44),cx:W*.29,cy:H/2};n.left=W*.58+'px';n.right=max(24,W*.06)+'px';n.top=0;n.bottom=0}
+ else if(rec){const r=min(W*.42,(H-400)*.47,190);view={R:max(70,r),cx:W/2,cy:max(70,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
+ else view={R:min(W*.48,(H-175)/2),cx:W/2,cy:(H-150)/2};
+ if(snap)({cx,cy,R}=view);
+}
+
+/* ---------- words ---------- */
+let said='';
+function say(date,verb,line,fast){
+ const k=date+verb+line;if(k===said)return;said=k;
+ document.body.classList.toggle('fast',!!fast);
+ for(const [id,v] of [['date',date],['verb',verb],['line',line]]){const e=$(id);
+  if(fast){e.textContent=v;e.style.opacity='';continue}
+  if(e.textContent===v)continue;
+  e.style.opacity=0;const mine=k;setTimeout(()=>{if(said===mine){e.textContent=v;e.style.opacity=''}},e.textContent?320:20);}
+}
+
+/* ---------- sound ---------- */
+let ac,out,wet,noise,muted=false,drone,riser,beatAt=[];
+const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
+function wake(){
+ if(ac){if(ac.state!=='running')ac.resume().catch(()=>{});return}
+ try{ac=new(window.AudioContext||webkitAudioContext)()}catch(e){return}
+ out=ac.createGain();out.gain.value=muted?0:.8;const comp=ac.createDynamicsCompressor();out.connect(comp).connect(ac.destination);
+ const n=ac.sampleRate*2;noise=ac.createBuffer(1,n,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<n;i++)d[i]=rnd(1,-1);
+ const ir=ac.createBuffer(2,ac.sampleRate*3.4,ac.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);for(let i=0;i<q.length;i++)q[i]=rnd(1,-1)*(1-i/q.length)**3}
+ const rev=ac.createConvolver();rev.buffer=ir;wet=ac.createGain();wet.gain.value=.4;wet.connect(rev).connect(out);
+ const pad=(fs,type,cut)=>{const v=ac.createGain(),f=ac.createBiquadFilter();v.gain.value=0;f.type='lowpass';f.frequency.value=cut;f.connect(v);v.connect(out);v.connect(wet);
+  const os=fs.map(q=>{const o=ac.createOscillator();o.type=type;o.frequency.value=q;o.detune.value=rnd(7,-7);o.connect(f);o.start();return o});return{v,f,os}};
+ drone=pad([73.42,110,146.83,185,220,293.66],'sawtooth',260);
+ riser=pad([146.83,220,293.66,440],'sine',9000);
+}
+const level=(p,v,t=.6)=>ac&&p.v.gain.setTargetAtTime(v,ac.currentTime,t);
+function tone(f,{at=0,len=.5,vol=.1,type='sine',to=f,room=.7}={}){
+ if(!ac)return;const t=(at||ac.currentTime),o=ac.createOscillator(),v=ac.createGain(),r=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vol,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+len);
+ o.connect(v);v.connect(out);r.gain.value=room;v.connect(r);r.connect(wet);o.start(t);o.stop(t+len+.05);
+}
+function hiss(f,{at=0,len=.06,vol=.1,q=2,room=.3}={}){
+ if(!ac)return;const t=at||ac.currentTime,s=ac.createBufferSource(),b=ac.createBiquadFilter(),v=ac.createGain(),r=ac.createGain();
+ s.buffer=noise;b.type='bandpass';b.frequency.value=f;b.Q.value=q;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.0001,t+len);
+ s.connect(b).connect(v);v.connect(out);r.gain.value=room;v.connect(r);r.connect(wet);s.start(t,rnd(1.5));s.stop(t+len+.05);
+}
+// every age you hand over keeps playing its own beat, each quicker than the one before
+const VOICE=[
+ t=>{tone(62,{at:t,len:.5,vol:.32,to:40});tone(58,{at:t+.26,len:.4,vol:.18,to:38})},
+ t=>hiss(1900,{at:t,len:.05,vol:.3,q:7,room:.8}),
+ (t,n)=>tone(SCALE[2+[0,2,1,3][n%4]],{at:t,len:.9,vol:.09,type:'triangle'}),
+ (t,n)=>tone(SCALE[5+[0,3,2,1,2][n%5]],{at:t,len:.6,vol:.05}),
+ (t,n)=>{hiss(n%4?620:260,{at:t,len:.09,vol:.2,q:4})},
+ (t,n)=>tone(SCALE[7+[0,2,1,4,3][n%5]],{at:t,len:.09,vol:.022,type:'square'}),
+ (t,n)=>tone(SCALE[8+(n*3)%6],{at:t,len:.3,vol:.022}),
+ (t,n)=>tone(SCALE[10+(n*2)%4],{at:t,len:.1,vol:.016,type:'triangle'}),
+ (t,n)=>tone(SCALE[9+(n*5)%7],{at:t,len:.07,vol:.018})];
+function beats(){
+ if(!ac||ac.state!=='running')return;const now=ac.currentTime,quiet=['title','silence','end','fade','beyond','record'].includes(S.phase);
+ if(random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*(S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1),q:1.4});
+ if(quiet)return;
+ AGES.forEach((_,i)=>{if(!S.rings[i].vel)return;const per=2.9*.67**i;
+  let b=beatAt[i]||(beatAt[i]={t:now+.05,n:0});if(b.t<now-.3)b.t=now+.02;
+  while(b.t<now+.16){VOICE[i](b.t,b.n++);b.t+=per}});
+}
+setInterval(beats,55);
+
+/* ---------- what each age asks ---------- */
+const mid=i=>(EDGE[i]+EDGE[i+1])/2;
+// a hint for idle hands, and the hand of anyone playing with the space bar
+function show(){
+ const i=S.age,t=S.t,at=(a,r,d=true)=>({x:cos(a)*r,y:sin(a)*r,d});
+ if(S.phase!=='play')return at(0,0);
+ if(i===0)return S.wind.left>0?at(S.wind.a,.13):at(t*.8,.06);
+ if(i===1){const m=S.rings[1].marks.find(m=>m.hit<2);return at(m?m.a:0,mid(1),t%.42<.16)}
+ if(i===2)return at(t*1.05-PI/2,mid(2));
+ if(i===3){const k=floor(t/.42),q=t%.42/.42,n=1+k%3;return{x:.2*sin(k*2.4)+.07*(q*2-1)+.05*sin(q*TAU*n+k),y:.16*cos(k*1.7)+.075*cos(q*TAU*(n+.5)+k*2),d:q<.9}}
+ if(i===4)return at(t*4.4,mid(4));
+ return at(t*1.6,mid(i),t%.4<.2);
+}
+const mark=(m,mine=1)=>{S.rings[S.age].marks.push(m);mine?S.hand++:S.auto++};
+function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU);S.bits.push({x,y,vx:cos(a)*rnd(v),vy:sin(a)*rnd(v),l:rnd(.7,.3),c,s:rnd(.007,.002)})}}
+
+const WORK=[
+ dt=>{ // keep the ember alive; stand between it and the wind
+  const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
+  if(w.left>0){w.left-=dt;if(w.left<=0)w.next=rnd(4.4,3.2)}
+  else if((w.next-=dt)<=0&&S.p>.12&&S.p<.88){w.left=2.7;w.a=rnd(TAU);hiss(480,{len:2.5,vol:.13,q:.8,room:1})}
+  w.s=lerp(w.s,w.left>0?1:0,1-exp(-dt*3));
+  const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
+  S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),.16,1);
+  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Closer.':'';
+  if(safe){S.p+=dt/20;S.lastSpark=(S.lastSpark||0)-dt;if(S.lastSpark<0){S.lastSpark=.3;const a=rnd(TAU),r=rnd(EDGE[1]-.012,EDGE[0]+.02);mark({a,r,s:rnd(.0065,.002),b:S.t})}}
+  S.lit=lerp(S.lit,.1+.2*S.p*S.heat+.05*S.heat,1-exp(-dt*3));
+ },
+ ()=>{ // one blow, one flake
+  if(!ptr.hit)return;const d=hypot(ptr.wx,ptr.wy),a=atan2(ptr.wy,ptr.wx);if(d<EDGE[1]*.55||d>EDGE[2]*1.35)return;
+  const m=S.rings[1].marks.filter(m=>m.hit<2).sort((p,q)=>abs(wrap(p.a-a))-abs(wrap(q.a-a)))[0];
+  if(!m||abs(wrap(m.a-a))>.42){hiss(300,{vol:.12});return}
+  m.hit++;S.hand++;S.p=S.rings[1].marks.reduce((n,m)=>n+m.hit,0)/22;S.shake=1;puff(cos(m.a)*mid(1),sin(m.a)*mid(1),'#ecd7b4',9);
+  hiss(rnd(2500,1700),{len:.07,vol:.5,q:6,room:1});tone(m.hit>1?330:190,{len:.12,vol:.13,type:'triangle',to:90});
+ },
+ dt=>{ // walk the furrow
+  const r=S.rings[2];r.marks.forEach(m=>m.g=min(1,m.g+dt*.75));if(!ptr.down)return;
+  const d=hypot(S.cur.x,S.cur.y);if(d<EDGE[1])return;const a=atan2(S.cur.y,S.cur.x),b=floor(((a+TAU)%TAU)/TAU*60);
+  r.done??=new Set();
+  for(const k of [b,(b+1)%60])if(!r.done.has(k)){r.done.add(k);S.p=r.done.size/60;
+   for(let j=0;j<3;j++)mark({a:(k+rnd(.9,.1))/60*TAU,r:lerp(EDGE[2]+.006,EDGE[3]-.045,(j+rnd(.7,.2))/3),g:0,h:rnd(.042,.026),l:rnd(1,-1)});
+   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'})}
+ },
+ dt=>{ // whatever you scribble becomes the text
+  const s=S.stroke;
+  if(ptr.down){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
+   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);ptr.fresh=false;if(random()<.4)hiss(rnd(3600,2200),{len:.05,vol:.05,q:3})}}
+  if(S.len>.42){const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
+   const gl=s.map(p=>[(p[0]-x0)/k,(p[1]-y0)/k,p[2]]);S.glyphs.push(gl);
+   const n=Math.ceil(gl.length/13);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
+   mark({gl,a:S.glyphs.length/22*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/22;S.stroke=[[ptr.wx,ptr.wy,1]];S.len=0;
+   tone(SCALE[5+S.glyphs.length%5],{len:.7,vol:.06})}
+  S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2.2));
+ },
+ dt=>{ // put your shoulder to the wheel; halfway through it stops needing you
+  const a=atan2(ptr.wy,ptr.wx),r=S.rings[4];let d=0;if(ptr.down){if(S.lastA!==null)d=wrap(a-S.lastA);S.lastA=a}else S.lastA=null;
+  d=clamp(d,-.6,.6);S.turn+=d;const pull=S.p>.45?dt*(S.p*7):0;r.spin=r.spin||Math.sign(d);r.rot+=d+pull*(r.spin||1);
+  const was=floor(S.p*48);S.p+=abs(d)/(TAU*3.6)+pull/(TAU*6);
+  for(let k=was;k<min(48,floor(S.p*48));k++){mark({a:k/48*TAU},abs(d)>pull);hiss(k%4?700:280,{len:.09,vol:.28,q:4});
+   if(k%3===0)S.smoke.push({a:rnd(TAU),r:EDGE[5]+.02,l:1})}
+ },
+ ()=>{ // one switch, then two, then four
+  if(!ptr.hit)return;const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;
+  for(let k=2**n-1;k<2**(n+1)-1&&k<255;k++){const s=floor(k/3);mark({c:(s%2?-1:1)*Math.ceil(s/2),row:k%3,b:S.t+(k-2**n)*.0016},k===2**n-1)}
+  S.p=(n+1)/8;tone(SCALE[7+n%7],{len:.13,vol:.07,type:'square'});
+ },
+ dt=>{ // the first link is yours
+  const L=S.links,add=(a,mine)=>{L.push({a,b:a+rnd(PI*1.5,.5),t:0,k:rnd(.75,.1)});mine?S.hand++:S.auto++;if(L.length%6===1)tone(SCALE[8+L.length%7],{len:.4,vol:.035})};
+  if(ptr.hit||(ptr.down&&L.length<4))add(atan2(ptr.wy,ptr.wx),1);
+  if(L.length){S.grow=(S.grow||1)*exp(dt*2);while(L.length<min(150,S.grow*2))add(rnd(TAU),0)}
+  S.p=L.length/150;
+ },
+ dt=>{ // it only wants your eyes
+  const r=S.rings[7],n=floor(S.p*54);S.p+=dt/2.1;for(let k=n;k<min(54,floor(S.p*54));k++){mark({a:k/54*TAU,b:S.t},0)}
+ },
+ dt=>{ // you begin the question; it finishes
+  if(ptr.hit&&!S.asked){S.asked=true;S.hand++;tone(880,{len:1,vol:.08})}
+  if(S.t>2.2)S.asked=true;
+  if(S.asked){say(AGES[8].when,'Ask.',AGES[8].give,true);S.p+=dt/1.9;copy(floor(230*(exp(S.p*4)-1)/(exp(4)-1)))}
+ }];
+// AI writes with the player's own strokes, everywhere
+function copy(n){while(S.copies.length<n){const k=S.copies.length,G=S.lite;
+ S.copies.push({gl:G[k%max(1,G.length)],a:k*2.39996,r:lerp(.17,.93,Math.sqrt((k*.41421356)%1)),s:.06});S.auto++}}
+
+function begin(i){
+ S.phase='play';S.age=i;S.t=0;S.p=0;S.sub='';S.idle=0;ptr.fresh=true;S.lastA=null;
+ if(i===1)S.rings[1].marks=Array.from({length:11},(_,k)=>({a:(k+rnd(.15,-.15))/11*TAU-1.2,hit:0,sh:Array.from({length:8},()=>rnd(1.1,.8))}));
+ const a=AGES[i];document.body.classList.toggle('machine',i>4);say(a.when,a.verb,'');
+}
+function give(){ // the hand opens and the ring takes over
+ const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
+ r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
+ puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08});
+ S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after,i>5);
+}
+
+/* ---------- time ---------- */
+function step(dt){
+ S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt;
+ const i=S.age,k=(r)=>1-exp(-dt*r);
+ // pointer into world space; each age it answers you a little later
+ if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
+ else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
+ let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
+ if(S.phase==='rush'||(i===8&&S.asked&&['play','give','after'].includes(S.phase))){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
+ if(['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
+ if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
+ S.idle=ptr.down?0:S.idle+dt;
+ let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
+
+ if(S.phase==='title'){zoom=3.6;S.heat=lerp(S.heat,ptr.down?.6:.35,k(2));
+  if(ptr.down&&hypot(S.cur.x,S.cur.y)<.27){S.hold+=dt;if(S.hold>.7){S.lastT=S.clock=S.hold=0;begin(0)}}else S.hold=0}
+ else if(S.phase==='play'){WORK[i](dt);
+  if(S.phase==='play'){const a=AGES[i];if(i===0&&S.t>1.2)say(a.when,a.verb,S.sub);
+   if(S.p>=1){S.phase='give';S.t=0;say('',i<8?'Let go.':'Ask.',a.give,i>5);tone(SCALE[5],{len:2,vol:.05})}}}
+ else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
+  if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
+  if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>(i>7?.5:max(.7,2.1*.84**i)))give()}
+ else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
+  if(S.t>(i>6?.35:3.1*.84**i)){if(i<8)begin(i+1);else{S.phase='rush';S.n=0;S.t=0}}}
+ else if(S.phase==='rush'){
+  const n=S.n,len=1.75*.79**n,L=LAST[n];zoom=1;bg=mix('#eff1f2','#ffffff',n/6);say(L[0],L[1],'',true);
+  S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
+  if(S.t>=len){S.rings[L[2]].over=1;if(n===2)S.rings[7].over=1;S.n++;S.t=0;tone(SCALE[8+n],{len:.5,vol:.07});
+   if(S.n===LAST.length){S.rushTime=S.clock-S.lastT;S.rings[8].over=S.rings[0].over=1;S.phase='silence';S.heat=.42;S.gone=0;S.hold=0;say('','','',true);ptr.down=false}}}
+ else if(S.phase==='silence'){
+  zoom=1;bg='#ffffff';const hot=ptr.down&&hypot(S.cur.x,S.cur.y)*S.zoom<.34;
+  S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));
+  if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>8)S.heat=max(0,S.heat-dt*.026);
+  if(S.hold>.04)say('','','');else if(S.t>10.5)say('','','The fire is low.');else if(S.t>3)say('','','Everything is taken care of.');
+  const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
+  if(S.hold>=1){S.phase='end';S.ending='held';S.t=0;S.hand++;document.body.classList.remove('machine')}
+  else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
+ else if(S.phase==='end'){const held=S.ending==='held';zoom=held?2.6:1;bg=held?'#0d0908':'#ffffff';dark=held?1:0;S.lit=.42;
+  S.heat=lerp(S.heat,held?1:0,k(1));
+  if(held){S.hold=1;if(S.t>1.4)say('','No one asked you to.',S.t>8?'You can stay as long as you like.':'');
+   S.open=ptr.down?0:(S.open||0)+dt;if(S.t>1.5&&S.open>.5){S.phase='fade';S.t=0;document.body.classList.add('machine');say('','','')}} // the world waits for this one
+  else{if(S.t>1.4)say('','The fire went out.',S.t>4.4?'Nothing stopped.':'');if(S.t>8.5)leave()}}
+ else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
+  S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Nothing stopped.':'');if(S.t>9)leave()}
+ else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
+ else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
+
+ const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
+ S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
+ S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
+ S.dark=lerp(S.dark,dark,k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
+ if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
+ S.shake=max(0,S.shake-dt*7);
+ const pace=S.phase==='rush'?1+S.n*.8:S.ending==='held'?.35:S.phase==='silence'?1-S.hold*.8:1;
+ S.rings.forEach(r=>r.rot+=r.vel*dt*pace);
+ S.links.forEach(l=>l.t=min(1,l.t+dt*3));
+ S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
+ S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*.05;
+ if(S.ending==='out'&&S.phase==='end'&&S.t<3&&random()<.3)S.bits.push({x:rnd(.004,-.004),y:-.03,vx:rnd(.01,-.01),vy:-.1,l:1.4,c:'#9aa0a6',s:.004});
+ for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
+ if(ac&&S.phase==='beyond')hum();
+ else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
+  level(drone,S.phase==='title'?(ptr.down?.05:0):held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:.035+.05*S.heat*(i<1?1:.6));
+  drone.f.frequency.setTargetAtTime(held?900:220+i*70,ac.currentTime,.8);
+  level(riser,rush?.012+S.n*.011:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?.3:.04);
+  riser.os.forEach((o,j)=>o.frequency.setTargetAtTime([146.83,220,293.66,440][j]*(rush?1.6**(S.n+S.t):4),ac.currentTime,.12))}
+ ptr.hit=false;
+}
+
+/* ---------- after us ---------- */
+const HAND='#e5622d';
+function leave(){
+ S.phase='beyond';S.t=S.seg=S.base=S.depth=0;S.heat=0;S.hold=0;
+ // the stroke that survives: the most open shape the player wrote
+ const open=gl=>{const w=i=>max(...gl.map(p=>p[i]))-min(...gl.map(p=>p[i]));return min(w(0),w(1))*(gl.length>5?1:.4)};
+ S.keep=[...S.glyphs].sort((a,b)=>open(b)-open(a))[0]||[[-.4,.4,1],[0,-.4,0],[.4,.4,0]];
+ S.kin=[S.lite[S.glyphs.indexOf(S.keep)]||S.keep];
+}
+// every generation inherits the last one's handwriting and changes it slightly
+function heir(n){while(S.kin.length<=n){const g0=S.kin[S.kin.length-1],n=S.kin.length;
+ let q=g0.map(([x,y,b])=>[x+.16*sin(y*5+n*1.7),y+.16*sin(x*6-n),b]);if((n===3||n===6)&&q.length<60)q=q.concat(q.map(([x,y,b],k)=>[-x,y,k?b:1]));
+ const X=q.map(p=>p[0]),Y=q.map(p=>p[1]),mx=(max(...X)+min(...X))/2,my=(max(...Y)+min(...Y))/2,d=max(max(...X)-min(...X),max(...Y)-min(...Y))||1;S.kin.push(q.map(([x,y,b])=>[(x-mx)/d,(y-my)/d,b]))}return S.kin[n]}
+function beyond(dt){
+ const b=BEYOND[S.seg],u=clamp(S.t/b[0]),move=S.seg<HUSH?ease(u):u;S.depth=S.base+b[4]*(calm?(S.seg<HUSH?1:0):move);
+ if(S.seg===SHAPE){document.body.classList.toggle('machine',false);say(b[1],S.t>2?b[2]:'',S.t>8.5?b[3]:'')}
+ else say(b[1],S.seg>=NIGHT&&S.t<1?'':b[2],S.seg===NIGHT?(S.t>4?b[3]:''):S.t>(S.seg>=HUSH?1.4:0)?b[3]:'',S.seg>1&&S.seg<HUSH);
+ if(S.seg===NIGHT)S.lights=max(0,S.lights-dt*(S.t>1?.42:0));
+ if(ptr.hit)S.touch.push({x:ptr.x,y:ptr.y,l:1,k:S.seg<2?.9:S.seg<HUSH?2.5:5}); // you can still touch it. it closes over sooner each time
+ S.touch=S.touch.filter(q=>(q.l-=dt*q.k)>0);
+ if(S.seg===SHAPE&&S.t>13)S.veil=clamp((S.t-13)/1.8);
+ if(S.t>=b[0]){S.base+=b[4];S.seg++;S.t=0;
+  if(S.seg<=HUSH)tone(220*1.52**S.seg,{len:max(.12,1.6*.75**S.seg),vol:.09*.86**S.seg,type:'triangle'});
+  if(S.seg===NIGHT+1)hiss(300,{len:3,vol:.04,q:.7,room:1});
+  if(S.seg===SHAPE)S.chime=0;
+  if(S.seg===BEYOND.length){S.seg--;S.phase='record';S.t=0;S.depth=0;S.gens=[];S.zoom=1;S.hold=S.ending==='held'?1:0;S.heat=S.hold;S.lit=.42;S.white=1-S.hold;S.bgf=null;S.bg=S.hold?'#0d0908':'#ffffff';S.rings.forEach(r=>r.over=1-S.hold);
+   document.body.classList.toggle('machine',!S.hold);say('','','');record()}}
+ if(S.phase==='beyond'&&S.seg===SHAPE){const at=[2.2,3.4,4.6,6.4,9,10.2];while(S.chime<at.length&&S.t>at[S.chime]){tone(SCALE[[5,7,6,5,4,3][S.chime]],{len:3,vol:.09,type:'triangle',room:1.4});if(S.chime%3===0)VOICE[0](ac?ac.currentTime+.02:0);S.chime++}}
+}
+// its own music climbs until we can no longer hear it
+function hum(){const s=S.seg,up=s<HUSH?s+S.t/BEYOND[s][0]:0;level(riser,s<HUSH?.006+.002*s:0,.15);riser.os.forEach((o,j)=>o.frequency.setTargetAtTime(min(15000,[146.83,220,293.66,440][j]*1.4**up),ac.currentTime,.08));
+ level(drone,s<NIGHT?0:s===SHAPE?.07*(1-S.veil):.035,1.5);drone.f.frequency.setTargetAtTime(s===SHAPE?420:130,ac.currentTime,2)}
+
+/* ---------- paint ---------- */
+const P=(a,r)=>[cos(a)*r,sin(a)*r];
+function loop(r,rough,seed,rev){const n=96;for(let k=0;k<=n;k++){const j=rev?n-k:k,a=j/n*TAU,q=r+rough*(sin(a*3+seed)+.6*sin(a*7+seed*2.3)+.35*sin(a*13-seed));k?g.lineTo(cos(a)*q,sin(a)*q):g.moveTo(cos(a)*q,sin(a)*q)}g.closePath()}
+function glyph(gl){for(const p of gl)p[2]?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1])}
+function putGlyph(gl,x,y,s,rot){const c=cos(rot)*s,n=sin(rot)*s;for(let i=0;i<gl.length;i++){const p=gl[i],X=x+p[0]*c-p[1]*n,Y=y+p[0]*n+p[1]*c;p[2]||!i?g.moveTo(X,Y):g.lineTo(X,Y)}}
+
+const DRAW=[
+ (r,a,b)=>{for(const m of r.marks){g.globalAlpha=.55+.45*sin(S.clock*3+m.a*9);g.beginPath();g.arc(...P(m.a,m.r),m.s,0,TAU);g.fill()}g.globalAlpha=1;
+  if(r.vel||S.age>0||S.phase==='give'){g.fillStyle='#8d7a68';const n=13;for(let k=0;k<n;k++){g.beginPath();g.ellipse(...P(k/n*TAU,EDGE[0]+.013),.013+.003*sin(k*5),.0165,k/n*TAU,0,TAU);g.fill()}}},
+ (r,a,b)=>{const m0=(a+b)/2,h=(b-a)*.4;for(const m of r.marks){g.save();g.rotate(m.a);g.translate(m0,0);g.beginPath();
+   if(m.hit<2){m.sh.forEach((q,k)=>{const t=k/8*TAU,s=q*h*(m.hit?.82:1);const x=cos(t)*s*(m.hit?1.12:.9),y=sin(t)*s*(m.hit?.62:.85);k?g.lineTo(x,y):g.moveTo(x,y)});g.fillStyle=m.hit?'#c9ab86':'#6d6158'}
+   else{g.moveTo(h*1.12,0);g.lineTo(h*.25,h*.42);g.lineTo(-h*.8,h*.3);g.lineTo(-h,0);g.lineTo(-h*.75,-h*.33);g.lineTo(h*.3,-h*.36);g.fillStyle=AGES[1].mark}
+   g.closePath();g.fill();
+   if(m.hit===2){g.beginPath();g.moveTo(h*1.12,0);g.lineTo(h*.1,h*.05);g.lineTo(-h,0);g.lineTo(-h*.75,-h*.33);g.lineTo(h*.3,-h*.36);g.closePath();g.fillStyle='#c49a6c';g.fill()}
+   g.restore()}},
+ r=>{g.lineWidth=.0036;g.beginPath();for(const m of r.marks){const h=m.h*m.g,[x,y]=P(m.a,m.r),c=cos(m.a),s=sin(m.a),sw=.12*sin(S.clock*1.4+m.a*5);
+   g.moveTo(x,y);g.lineTo(x+c*h-s*h*sw,y+s*h+c*h*sw);if(m.g>.4){const q=(m.g-.4)*h*.62;for(const e of[.4,.7])for(const d of[1,-1]){g.moveTo(x+c*h*e,y+s*h*e);g.lineTo(x+c*(h*e+q)-s*q*d*.8,y+s*(h*e+q)+c*q*d*.8)}}}g.stroke();
+  g.beginPath();for(const m of r.marks)if(m.g<.35){const[x,y]=P(m.a,m.r);g.moveTo(x+.004,y);g.arc(x,y,.004,0,TAU)}g.fill()},
+ (r,a,b)=>{g.lineWidth=.0048;g.beginPath();for(const m of r.marks){const f=ease(m.f),[x,y]=P(m.a,(a+b)/2);putGlyph(m.gl,lerp(m.from[0],x,f),lerp(m.from[1],y,f),lerp(m.from[2],(b-a)*.72,f),(m.a+PI/2)*f)}g.stroke()},
+ (r,a,b)=>{const w=b-a;g.beginPath();for(let k=0;k<48;k++){const t=k/48*TAU,d=.036;if(k<r.marks.length){g.moveTo(...P(t-d,b-w*.3));g.lineTo(...P(t-d*.6,b+w*.13));g.lineTo(...P(t+d*.6,b+w*.13));g.lineTo(...P(t+d,b-w*.3));g.closePath()}}g.fill();
+  g.lineWidth=w*.1;g.beginPath();g.arc(0,0,a+w*.3,0,r.marks.length/48*TAU);g.stroke();g.fillStyle='#e9cdae';g.beginPath();for(let k=0;k<12;k++)if(k*4<r.marks.length){const[x,y]=P(k/12*TAU,a+w*.3);g.moveTo(x+w*.12,y);g.arc(x,y,w*.12,0,TAU)}g.fill()},
+ (r,a,b)=>{const w=(b-a)/3.6,u=TAU/85;g.lineWidth=w*.72;for(let q=0;q<3;q++){const rr=a+w*(.8+q);g.strokeStyle='#3d5fd6';g.lineWidth=w*.12;g.beginPath();g.arc(0,0,rr,0,TAU);g.stroke();g.strokeStyle=AGES[5].mark;g.lineWidth=w*.72;g.beginPath();for(const m of r.marks)if(m.row===q&&(S.age>5||S.t>=m.b||S.phase!=='play')){const t=(r.a0||0)+m.c*u;g.moveTo(...P(t,rr));g.arc(0,0,rr,t,t+u*.66)}g.stroke()}},
+ (r,a,b)=>{const n=44;g.beginPath();for(let k=0;k<n;k++){const[x,y]=P(k/n*TAU,(a+b)/2),s=(b-a)*(k%4?.17:.3);g.moveTo(x+s,y);g.arc(x,y,s,0,TAU)}g.fill()},
+ (r,a,b)=>{const w=b-a,m=(a+b)/2;for(const e of r.marks){const o=S.age>7?1:clamp((S.t-e.b)*5)||1;const[x,y]=P(e.a,m);g.save();g.translate(x,y);g.rotate(e.a+PI/2);g.fillStyle='#fff';g.beginPath();g.ellipse(0,0,w*.62,w*.42*o,0,0,TAU);g.fill();
+   g.rotate(-e.a-PI/2-r.rot);const d=atan2(S.cur.y-y,S.cur.x-x);g.fillStyle=AGES[7].mark;g.beginPath();g.arc(cos(d)*w*.16,sin(d)*w*.16,w*.25*o,0,TAU);g.fill();g.restore()}},
+ ()=>{}];
+
+function flame(h){ // three cut-paper tongues, leaning with the wind
+ const t=S.clock*1.0+S.t*(S.phase==='title'||S.phase==='record'?1:0),lean=-cos(S.wind.a)*S.wind.s*.05,sc=.028+.062*h;
+ g.save();g.translate(0,.028);
+ g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}
+ if(h>.02)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=sc*1.5*s*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s,l=lean*s+.008*sin(t*4+o);
+  g.fillStyle=mix(c,'#fff6e8',S.white*.25);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w*1.7,-H*.12,-w*1.1,-H*.5,l-w*.12,-H);g.bezierCurveTo(l+w*.2,-H*.72,w*.75,-H*.68,w*.8+l*.3,-H*.42);g.bezierCurveTo(w*1.5,-H*.2,w*.7,0,0,0);g.fill()}
+ g.restore();
+}
+// finished layers are kept as images; rad is the layer's radius in world units
+function layer(rad,sharp,fn){
+ const px=Math.ceil(min(2*rad*sharp,2.4)*view.R*DPR),c=document.createElement('canvas'),old=g;c.width=c.height=max(2,px);
+ g=c.getContext('2d');g.translate(px/2,px/2);g.scale(px/2/rad,px/2/rad);g.lineCap=g.lineJoin='round';fn();g=old;return{c,rad};
+}
+const stamp=l=>g.drawImage(l.c,-l.rad,-l.rad,l.rad*2,l.rad*2);
+function ring(i,b,live){
+ const r=S.rings[i],a=EDGE[i],A=AGES[i];g.fillStyle=A.fill;g.beginPath();loop(b,r.rough,r.seed);g.fill();
+ if(b===EDGE[i+1]){g.lineCap='butt';g.lineWidth=(b-a)*.028;for(const q of r.grain){g.globalAlpha=q[3];g.strokeStyle=q[4]?'#fff':'#000';g.beginPath();g.arc(0,0,lerp(a,b,.07+q[2]*.84),q[0],q[0]+q[1]);g.stroke()}g.globalAlpha=1;g.lineCap='round'}
+ if(live){g.fillStyle=g.strokeStyle=A.mark;DRAW[i](r,a,EDGE[i+1])}
+}
+function perfect(i,sweep){
+ const a=EDGE[i],b=EDGE[i+1],n=max(2,Math.round((b-a)/.013));g.strokeStyle='#fafbfb';g.lineCap='butt';g.lineWidth=b-a+.004;g.beginPath();g.arc(0,0,(a+b)/2,-PI/2,-PI/2+sweep);g.stroke();
+ g.strokeStyle='#ccd2d8';g.lineWidth=.0014;g.beginPath();for(let k=0;k<=n;k++){const q=lerp(a,b,k/n);g.moveTo(...P(-PI/2,q));g.arc(0,0,q,-PI/2,-PI/2+sweep)}g.stroke();g.lineCap='round';
+}
+function on(l,fn){const old=g;g=l.c.getContext('2d');fn();g=old}
+// one generation: rings again, thinner outward again, but no longer for anyone
+function generation(n){
+ const gl=heir(n),rows=min(4+n,9),q=.8,sum=(1-q**rows)/(1-q);let a=1/STEP;
+ for(let j=0;j<rows;j++){const w=(1-1/STEP)/sum*q**j,b=a+w,m=(a+b)/2,black=(j*2+n)%5<1+n*.35,kind=(j*3+n)%5,ink=black?'#eef1f3':'#59626c';
+  g.beginPath();g.arc(0,0,b,0,TAU);g.arc(0,0,a,TAU,0,true);g.fillStyle=black?'#14171b':j%2?'#f7f8f9':'#dfe4e8';g.fill();g.strokeStyle=g.fillStyle=ink;g.lineWidth=.0026;g.beginPath();
+  if(kind===0){const c=Math.round(TAU*m/(w*.86));for(let k=0;k<c;k++)putGlyph(gl,...P(k/c*TAU,m),w*.68,k/c*TAU+PI/2);g.lineWidth=max(.0022,w*.035);g.stroke()}
+  else if(kind===1){const c=24+n*12;for(let k=0;k<c;k++){const t=k/c*TAU,d=TAU/c;g.moveTo(...P(t,a));g.lineTo(...P(t+d*.5,b));g.lineTo(...P(t+d*.5,a+w*.25));g.closePath()}g.fill()}
+  else if(kind===2){for(let k=1;k<5+n;k++){const t=a+w*k/(5+n);g.moveTo(t,0);g.arc(0,0,t,0,TAU)}g.stroke()}
+  else if(kind===3){const c=Math.round(TAU*m/(w*.62));for(let k=0;k<c;k++){const[x,y]=P(k/c*TAU,m),t=k/c*TAU;g.moveTo(x+cos(t)*w*.4,y+sin(t)*w*.4);g.ellipse(x,y,w*.4,w*.16,t,0,TAU)}g.fill()}
+  else for(let f=0;f<3+min(n,5);f++){const c=12+n*5,ph=f/(3+min(n,5))*TAU;g.beginPath();for(let k=0;k<=720;k++){const t=k/720*TAU,z=m+w*.4*sin(t*c+ph);k?g.lineTo(cos(t)*z,sin(t)*z):g.moveTo(z,0)}g.stroke()}
+  a=b}
+}
+function paintBeyond(){
+ const d=S.depth,last=S.seg===SHAPE,dim=last?lerp(1,.16,ease(clamp(S.t/3))):1,al=lerp(.34,1,S.lights)*dim;
+ g.save();g.translate(cx,cy);g.beginPath();g.arc(0,0,R*1.006,0,TAU);g.clip();
+ for(let n=Math.ceil(d)+1;n>=1;n--){const s=R*STEP**(n-d);if(s/STEP>R*1.01)continue;if(s<3){S.gens[n]=null;continue}
+  const im=S.gens[n]??=layer(1,1.2,()=>generation(n)),rot=(n%2?1:-1)*S.clock*(calm?.004:.03);
+  g.save();g.rotate(rot);g.globalAlpha=al;g.drawImage(im.c,-s,-s,2*s,2*s);
+  // in every one of them, once, unchanged
+  if(s>30){g.globalAlpha=last?1:lerp(.9,.75,S.lights);g.strokeStyle=HAND;g.lineWidth=max(1.3,s*.006);g.beginPath();putGlyph(S.keep,...P(n*2.1,s*.66),s*.075,n*2.1+PI/2);g.stroke()}
+  g.restore()}
+ // too fast to follow: the rings smear to one grey instead of flashing
+ const smear=[0,0,0,.2,.5,.75,.9,.96,.96,.96,.96,.96][S.seg]||0,prev=[0,0,0,0,.2,.5,.75,.9,.96,.96,.96,.96][S.seg]||0,sm=S.seg===HUSH?.96*(1-ease(clamp((S.t-.6)/2))):lerp(prev,smear,clamp(S.t*3));
+ if(sm>0){g.globalAlpha=sm;g.fillStyle='#8b9299';g.beginPath();g.arc(0,0,R*1.006,0,TAU);g.fill();g.globalAlpha=1}
+ if(d>4){g.globalAlpha=S.seg===NIGHT+1?.5+.5*sin(S.t*2.2):.4;g.fillStyle=HAND;g.beginPath();g.arc(0,0,1.8,0,TAU);if(!last)g.fill()}
+ g.restore();g.globalAlpha=1;
+}
+function paintAfter(){
+ const n=S.seg;
+ if(n>=FLASH&&n<HUSH){g.strokeStyle='#1b1715';g.lineWidth=2.4;g.beginPath();for(let k=0;k<5;k++)putGlyph(heir(n+k),W/2+(k-2)*46,H-84,34,k*n);g.stroke()} // captions, for someone else
+ if(n===SHAPE){const s=R*.62,all=S.keep,upto=all.length*ease(clamp((S.t-2)/5));g.save();g.translate(cx,cy);g.strokeStyle=HAND;g.lineWidth=max(4,R*.022);g.lineCap=g.lineJoin='round';g.beginPath();for(let k=0;k<upto;k++){const p=all[k],q=all[k+1];if(p[2]||!k)g.moveTo(p[0]*s,p[1]*s);else if(q&&!q[2])g.quadraticCurveTo(p[0]*s,p[1]*s,(p[0]+q[0])/2*s,(p[1]+q[1])/2*s);else g.lineTo(p[0]*s,p[1]*s)}g.stroke();g.restore()}
+ for(const q of S.touch){g.globalAlpha=q.l*.8;g.strokeStyle=HAND;g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,5+18*q.l,0,TAU);g.stroke()}
+ if((ptr.seen)&&n<NIGHT){g.globalAlpha=.55*(1-n/NIGHT);g.strokeStyle='#3a2a22';g.lineWidth=1.5;g.beginPath();g.arc(ptr.x,ptr.y,ptr.down?5:7,0,TAU);g.stroke()}
+ g.globalAlpha=1;
+}
+let paper;
+function grain(){const c=document.createElement('canvas');c.width=c.height=220;const x=c.getContext('2d'),d=x.createImageData(220,220);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=random()<.5?0:255;d.data[i+3]=random()*20}x.putImageData(d,0,0);paper=g.createPattern(c,'repeat')}
+
+function paint(){
+ g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=1;g.fillStyle=S.bg;g.fillRect(0,0,W,H);
+ const after=S.phase==='beyond';if(after){paintBeyond();if(S.depth<4)disc(STEP**-S.depth);paintAfter()}else disc(1);
+ finish();
+}
+function disc(shrink){
+ const z=R*S.zoom*shrink,sh=calm?0:S.shake*4;g.save();g.translate(cx+rnd(sh,-sh)*.5,cy+rnd(sh,-sh)*.5);g.scale(z,z);g.lineCap='round';g.lineJoin='round';
+ const L=AGES[S.age],top=S.phase==='title'?-1:S.age;
+ for(const s of S.smoke){g.globalAlpha=s.l*.3;g.fillStyle='#201f24';g.beginPath();g.arc(...P(s.a,s.r),.02+.05*(1-s.l),0,TAU);g.fill()}g.globalAlpha=1;
+ for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&S.phase==='play'?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
+  g.save();g.rotate(r.rot);
+  if(S.age>i+(i===2?1:0)||(moving&&born===1)){r.img??=layer(full*1.05,i<3?2.6:1,()=>ring(i,full,!moving));stamp(r.img);if(moving){g.fillStyle=g.strokeStyle=AGES[i].mark;DRAW[i](r,a,full)}}
+  else ring(i,lerp(a,full,born),born>.6);
+  g.restore();
+ }
+ if(S.white>.01&&top>=0){g.globalAlpha=S.white*.86;g.fillStyle='#fff';g.beginPath();g.arc(0,0,EDGE[top+1]*1.02,0,TAU);g.fill();g.globalAlpha=1}
+ // links reach across everything that came before
+ if(S.links.length){g.save();g.rotate(S.rings[6].rot);g.globalAlpha=(S.age>6?.2:.5)*(S.ending==='held'?.5:1);
+  const web=()=>{g.strokeStyle='#dcebfa';g.lineWidth=.0022;const m=mid(6);for(const l of S.links){const[x,y]=P(l.a,m),[u,v]=P(l.b,m),t=ease(l.t),qx=(x+u)/2*l.k,qy=(y+v)/2*l.k;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(lerp(x,qx,t),lerp(y,qy,t),(1-t)*(1-t)*x+2*t*(1-t)*qx+t*t*u,(1-t)*(1-t)*y+2*t*(1-t)*qy+t*t*v);g.stroke()}};
+  if(S.age>6)stamp(S.web??=layer(1,1.2,web));else web();g.restore();g.globalAlpha=1}
+ // rewriting: the same rings, without the hand in them
+ S.rings.forEach((r,i)=>{if(r.over>=1&&!r.kept){r.kept=true;S.clean??=layer(1.02,1.2,()=>{});on(S.clean,()=>perfect(i,TAU))}
+  else if(!r.kept&&r.over>.003&&S.phase==='rush')perfect(i,r.over*TAU)});
+ if(S.clean&&S.rings[0].over>0){g.globalAlpha=S.phase==='rush'?1:S.rings[0].over;stamp(S.clean);g.globalAlpha=1}
+ if(S.thin){g.strokeStyle=S.hold>.5?'#6b5a4c':'#b4bcc4';g.lineWidth=.0016;g.beginPath();for(let k=0;k<S.thin;k++){const r=EDGE[10+k],s=min(1,S.thin-k)*TAU;g.moveTo(r,0);g.arc(0,0,r,0,s)}g.stroke()}
+ if(S.copies.length&&S.hold<1){S.text??=layer(1.02,1.2,()=>{});const col=S.white>.35?'#9aa4ae':'#ffffff';
+  on(S.text,()=>{if(S.inkd!==col){S.inkd=col;g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(-2,-2,4,4);g.globalCompositeOperation='source-over'}
+   g.strokeStyle=col;g.lineWidth=col==='#ffffff'?.0056:.003;for(;S.drawn<S.copies.length;S.drawn++){const c=S.copies[S.drawn];if(!c.gl)continue;g.beginPath();putGlyph(c.gl,...P(c.a,c.r),c.s,c.a+PI/2);g.stroke()}});
+  g.save();g.rotate(S.clock*.04);g.globalAlpha=(1-ease(S.hold))*.85;stamp(S.text);g.restore();g.globalAlpha=1}
+ // night: only what the fire reaches can be seen
+ if(S.dark>.01){const f=S.lit*(1+(calm?0:.025*sin(S.clock*9)+.02*sin(S.clock*23))),gr=g.createRadialGradient(0,0,f*.18,0,0,f*1.25);gr.addColorStop(0,'rgba(13,9,8,0)');gr.addColorStop(.55,`rgba(13,9,8,${.28*S.dark})`);gr.addColorStop(1,`rgba(13,9,8,${S.dark*.94})`);g.fillStyle=gr;g.fillRect(-4,-4,8,8)}
+ if(S.wind.s>.02&&S.age===0){g.strokeStyle='#b9c4cf';g.lineWidth=.0028;g.globalAlpha=S.wind.s*.6;g.beginPath();const w=S.wind,c=cos(w.a),s=sin(w.a);for(let k=0;k<13;k++){const o=(k-6)*.035,q=.34-((S.t*.55+k*.137)%1)*.34;if(hypot(q,o)<.05)continue;g.moveTo(c*q-s*o,s*q+c*o);g.lineTo(c*(q+.06)-s*o,s*(q+.06)+c*o)}g.stroke();g.globalAlpha=1}
+ flame(S.heat);
+ // the stroke you are writing
+ if(S.stroke.length>1&&S.age===3&&S.phase==='play'){g.strokeStyle='#fff3df';g.lineWidth=.009;g.beginPath();S.stroke.forEach((p,k)=>p[2]||!k?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]));g.stroke()}
+ for(const b of S.bits){g.globalAlpha=clamp(b.l*2);g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.s,0,TAU);g.fill()}g.globalAlpha=1;
+ // idle hands get shown the gesture
+ if(S.phase==='play'&&S.idle>1.6&&!ptr.kbd&&S.age<7){const s=show();g.globalAlpha=clamp(S.idle-1.6)*.9;g.strokeStyle='#fff';g.lineWidth=2/z;g.beginPath();g.arc(s.x,s.y,(s.d?11:17)/z,0,TAU);g.stroke();g.globalAlpha=1}
+ // you
+ if((ptr.seen||ptr.kbd)&&S.phase!=='record'&&S.phase!=='beyond'){const small=['silence','end','fade'].includes(S.phase)?0:S.age,s=max(3.5,17*.82**small)*(ptr.down?.78:1),lum=S.phase==='silence'||S.phase==='fade'?S.hold<.4:S.age>4;
+  g.lineWidth=1.5/z;g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.strokeStyle=lum?'#3a2a22':'#fff';g.globalAlpha=ptr.down?.95:.6;g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);ptr.down?g.fill():0;g.stroke();
+  if(S.phase==='give'&&S.age<5&&ptr.down){g.globalAlpha=.7;g.beginPath();g.arc(S.cur.x,S.cur.y,(s+8+((S.clock*22)%26))/z,0,TAU);g.stroke()}g.globalAlpha=1}
+ g.restore();
+}
+function finish(){
+ if(S.veil>0){g.globalAlpha=S.veil;g.fillStyle='#050607';g.fillRect(0,0,W,H);g.globalAlpha=1}
+ g.fillStyle=paper;g.fillRect(0,0,W,H);
+ const[r,gg,b]=rgb(S.bg),dk=(r*.3+gg*.59+b*.11)>125,ink=dk?'#1b1715':'#f3e4cf';if(ink!==paint.ink||S.bg!==paint.bg){paint.ink=ink;paint.bg=S.bg;document.body.style.setProperty('--ink',ink);document.body.style.setProperty('--paper',S.bg);document.documentElement.style.background=document.body.style.background=S.bg}
+}
+
+/* ---------- the record ---------- */
+function record(){
+ const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t),nf=n=>n.toLocaleString('en');
+ $('tally').textContent=`Your hand made ${nf(S.hand)} marks. ${nf(S.auto)} made themselves.`;
+ $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${[ '#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'][i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
+ $('rest').textContent=`The seven steps after that took ${S.rushTime.toFixed(1)} seconds together. 400,000 years later, one of your marks is still being made.`;
+ el.style.display='flex';layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
+}
+function restart(){const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;document.body.classList.remove('machine');said='';say('','Let go','Press and hold the ember.');layout();cv.focus({preventScroll:true})}
+
+/* ---------- hands ---------- */
+const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false};
+cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake()}});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();wake();ptr.kbd=ptr.space=true});
+addEventListener('keyup',e=>{if(e.code==='Space'){ptr.space=false;if(ptr.kbd)ptr.down=false}});
+addEventListener('blur',()=>{ptr.down=ptr.space=false});
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+$('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
+$('again').onclick=restart;
+addEventListener('resize',size);
+
+S=fresh();size();grain();
+let last=performance.now();
+const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;step(dt);paint();requestAnimationFrame(frame)};
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
