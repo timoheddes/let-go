@@ -376,7 +376,7 @@ const WORK=[
   if(!S.asked){if(ptr.hit&&!l.length)tone(880,{len:1,vol:.08});
    if(ptr.down){const q=l[l.length-1],d=q?hypot(ptr.wx-q[0],ptr.wy-q[1]):1;if(d>.006){if(q)S.own+=d;l.push([ptr.wx,ptr.wy]);if(random()<.4)hiss(rnd(1500,1100),{len:.07,vol:.035,q:1,room:.3})}S.since+=dt}
    // it waits for a real line. a tap, or a hand that only rests there, is not one yet
-   if(S.own>.5||(S.own>.15&&(!ptr.down||S.since>1.4)))S.asked=true;else if(!ptr.down&&l.length){l.length=0;S.own=S.since=0}}
+   if(S.own>1.1||(S.own>.15&&(!ptr.down||S.since>3)))S.asked=true;else if(!ptr.down&&l.length){l.length=0;S.own=S.since=0}}
   if(!S.asked){if(S.t>told())say(AGES[8].when,'Ask.',S.t>told()+5&&!l.length?'Press and draw a line.':'Start a line.')}
   else{say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;{const q=clamp((S.p-.6)/.4);copy(floor(230*(exp(q*4)-1)/(exp(4)-1)))}}
  }];
@@ -470,7 +470,7 @@ function step(dt){
   if(L[4]&&S.said.length<=n){ // it waits for an answer, and the wait is measured
    if(!S.asking){S.asking=true;S.wait=0;ask(L[4]);tone(SCALE[8],{len:.5,vol:.05});tone(SCALE[10],{at:ac?ac.currentTime+.12:0,len:.7,vol:.045})}
    S.wait+=dt;S.t=0}
-  breathe();
+  insist();
   if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no has worked
    if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],'','Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
   else say(L[0],L[1],'',true);
@@ -821,10 +821,11 @@ const OVERRULED=2.8; // seconds "Someone else allowed it" stays
 const STILL=[2.5,1.8,1.2,.5]; // seconds the world stands still after your first no, your second, and so on
 // the button never moves. on the fourth ask it says something else
 function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
-// after a no the request keeps breathing while everything else stands still. whole breaths only, so it ends clear, just as someone else allows it
-function breathe(){
- const left=S.pause-OVERRULED,all=HALT+(STILL[S.no-1]||0);
- $('verb').style.opacity=left>0?1-.2*(1-cos(TAU*max(1,Math.round(all/1.15))*(1-left/all))):'';
+// after a no everything else stands still, but the request keeps throbbing. whole beats only, so it ends clear, just as someone else allows it
+const INSIST=.6; // seconds between beats
+function insist(){
+ const left=S.pause-OVERRULED,all=HALT+(STILL[S.no-1]||0),v=$('verb').style;if(left<=0){v.opacity=v.transform='';return}
+ const x=.5-.5*cos(TAU*Math.round(all/INSIST)*(1-left/all));v.opacity=1-.65*x;v.transform=calm?'':`scale(${1-.035*x})`;
 }
 function answer(ok){
  if(!S.asking||S.wait<.25)return;
