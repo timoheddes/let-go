@@ -77,7 +77,7 @@ const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);return'#'+a.map((v,i)=>Math.round(lerp(v,b
 // end: said instead of "Let go." where the hand is not holding anything. fill: ring colour, mark: what is made on it, bg: the world outside it
 const AGES=[
  {name:'Fire',when:'400,000 years ago',verb:'Hold.',give:'The stones will keep it.',after:'You slept safely through the night.',fill:'#4a160c',mark:'#f2a03d',bg:'#0d0908'},
- {name:'Blades',when:'300,000 years ago',end:'Put it down.',verb:'Strike.',give:'The edge will do the cutting.',after:'You no longer needed to be strong.',fill:'#9c3520',mark:'#ecd7b4',bg:'#1a0f0c'},
+ {name:'Blades',when:'300,000 years ago',end:'Put it down.',verb:'Strike.',give:'The edge will do the cutting.',after:'Your hands were no longer enough.',fill:'#9c3520',mark:'#ecd7b4',bg:'#1a0f0c'},
  {name:'Farming',when:'12,000 years ago',verb:'Sow.',give:'The field will feed you.',after:'You stopped wandering.',fill:'#dba43e',mark:'#2c5531',bg:'#2b1911'},
  {name:'Writing',when:'5,000 years ago',verb:'Write in the clay.',give:'The clay will remember.',after:'You were free to forget.',fill:'#e9cdae',mark:'#54200f',bg:'#49301f'},
  {name:'Engines',when:'250 years ago',verb:'Turn the wheel.',give:'The engine will not tire.',after:'You learned to keep its hours.',fill:'#201f24',mark:'#dc3a2b',bg:'#665a52'},
@@ -88,12 +88,12 @@ const AGES=[
 // after AI it asks first, four times, each time for more. then it only reports what it did.
 // [when, words, which old age gets rewritten, how long the rewriting takes, the yes button]
 const LAST=[['today','It wants to write.',3,1.5,'Allow'],['an hour later','It wants to use your computer.',5,1.4,'Allow'],['a minute later','It wants to answer for you.',6,1.3,'Allow'],['a second later','It wants to build what it needs.',4,1.2,'Always allow'],
- ['overnight','It grew the food.',2,2.1],['this morning','It made the tools.',1,2],['just now','It decided.',0,1.9]];
+ ['overnight','It grew the food.',2,2.1],['this morning','It made the tools.',1,2],['just now','It decided for you.',0,1.9]];
 const Q=.78, EDGE=[.07]; for(let i=0,w=.21;i<16;i++,w*=Q)EDGE.push(EDGE[i]+w);
 const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 
 // after us: [seconds, when, words, second line, generations passed]
-const BEYOND=[[4.2,'the next day','It made a better one.','',1],[3.5,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
+const BEYOND=[[4.2,'the next day','It made a better version of itself.','',1],[3.5,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
  [5.5,'a year later','','It stopped explaining.',.35],[11.5,'100 years later','It turned off the lights.','It didn\u2019t need them.',.4],[8,'10,000 years later','It forgot there was a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
 // how long the line after each age stays, in seconds. early ones need time to sink in
@@ -195,13 +195,14 @@ function show(){
  if(i===0)return S.wind.left>0?at(S.wind.a,.13):at(t*.8,.06);
  if(i===1){const m=S.rings[1].marks.find(m=>m.hit<2);return at(m?m.a:0,mid(1),t%.42<.16)}
  if(i===2)return at(t*1.05-PI/2,mid(2));
- if(i===3){const k=floor(t/.42),q=t%.42/.42,n=1+k%3;return{x:.2*sin(k*2.4)+.07*(q*2-1)+.05*sin(q*TAU*n+k),y:.16*cos(k*1.7)+.075*cos(q*TAU*(n+.5)+k*2),d:q<.9}}
+ if(i===3){const k=floor(t/.5),q=t%.5/.5,n=1+k%3;return{x:.2*sin(k*2.4)+.07*(q*2-1)+.05*sin(q*TAU*n+k),y:.16*cos(k*1.7)+.075*cos(q*TAU*(n+.5)+k*2),d:q<.9}}
  if(i===4)return at(t*4.4,mid(4));
  return at(t*1.6,mid(i),t%.4<.2);
 }
 const mark=m=>S.rings[S.age].marks.push(m);
 function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU);S.bits.push({x,y,vx:cos(a)*rnd(v),vy:sin(a)*rnd(v),l:rnd(.7,.3),c,s:rnd(.007,.002)})}}
 
+const SHAPES=14, STROKE=.62; // how many shapes fill the clay, and how far the hand travels for each
 const WORK=[
  dt=>{ // keep the ember alive; stand between it and the wind
   const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
@@ -233,10 +234,10 @@ const WORK=[
   const s=S.stroke;
   if(ptr.down){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
    if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);ptr.fresh=false;if(random()<.4)hiss(rnd(3600,2200),{len:.05,vol:.05,q:3})}}
-  if(S.len>.42){const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
+  if(S.len>STROKE){const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
    const gl=s.map(p=>[(p[0]-x0)/k,(p[1]-y0)/k,p[2]]);S.glyphs.push(gl);
-   const n=Math.ceil(gl.length/13);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
-   mark({gl,a:S.glyphs.length/22*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/22;S.stroke=[[ptr.wx,ptr.wy,1]];S.len=0;
+   const n=Math.ceil(gl.length/18);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
+   mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[[ptr.wx,ptr.wy,1]];S.len=0;
    tone(SCALE[5+S.glyphs.length%5],{len:.7,vol:.06})}
   S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2.2));
  },
@@ -425,7 +426,7 @@ const DRAW=[
  r=>{g.lineWidth=.0036;g.beginPath();for(const m of r.marks){const h=m.h*m.g,[x,y]=P(m.a,m.r),c=cos(m.a),s=sin(m.a),sw=.12*sin(S.clock*1.4+m.a*5);
    g.moveTo(x,y);g.lineTo(x+c*h-s*h*sw,y+s*h+c*h*sw);if(m.g>.4){const q=(m.g-.4)*h*.62;for(const e of[.4,.7])for(const d of[1,-1]){g.moveTo(x+c*h*e,y+s*h*e);g.lineTo(x+c*(h*e+q)-s*q*d*.8,y+s*(h*e+q)+c*q*d*.8)}}}g.stroke();
   g.beginPath();for(const m of r.marks)if(m.g<.35){const[x,y]=P(m.a,m.r);g.moveTo(x+.004,y);g.arc(x,y,.004,0,TAU)}g.fill()},
- (r,a,b)=>{g.lineWidth=.0048;g.beginPath();for(const m of r.marks){const f=ease(m.f),[x,y]=P(m.a,(a+b)/2);putGlyph(m.gl,lerp(m.from[0],x,f),lerp(m.from[1],y,f),lerp(m.from[2],(b-a)*.72,f),(m.a+PI/2)*f)}g.stroke()},
+ (r,a,b)=>{g.lineWidth=.0048;g.beginPath();for(const m of r.marks){const f=ease(m.f),[x,y]=P(m.a,(a+b)/2);putGlyph(m.gl,lerp(m.from[0],x,f),lerp(m.from[1],y,f),lerp(m.from[2],(b-a)*.9,f),(m.a+PI/2)*f)}g.stroke()},
  (r,a,b)=>{const w=b-a;g.beginPath();for(let k=0;k<48;k++){const t=k/48*TAU,d=.036;if(k<r.marks.length){g.moveTo(...P(t-d,b-w*.3));g.lineTo(...P(t-d*.6,b+w*.13));g.lineTo(...P(t+d*.6,b+w*.13));g.lineTo(...P(t+d,b-w*.3));g.closePath()}}g.fill();
   g.lineWidth=w*.1;g.beginPath();g.arc(0,0,a+w*.3,0,r.marks.length/48*TAU);g.stroke();g.fillStyle='#e9cdae';g.beginPath();for(let k=0;k<12;k++)if(k*4<r.marks.length){const[x,y]=P(k/12*TAU,a+w*.3);g.moveTo(x+w*.12,y);g.arc(x,y,w*.12,0,TAU)}g.fill()},
  (r,a,b)=>{const w=(b-a)/3.6,u=TAU/85;g.lineWidth=w*.72;for(let q=0;q<3;q++){const rr=a+w*(.8+q);g.strokeStyle='#3d5fd6';g.lineWidth=w*.12;g.beginPath();g.arc(0,0,rr,0,TAU);g.stroke();g.lineWidth=w*.72;g.beginPath();for(let k=0;k<85;k++){const t=(r.a0||0)+(k-42)*u;g.moveTo(...P(t,rr));g.arc(0,0,rr,t,t+u*.66)}g.stroke();g.strokeStyle=AGES[5].mark;g.lineWidth=w*.72;g.beginPath();for(const m of r.marks)if(m.row===q&&(S.age>5||S.t>=m.b||S.phase!=='play')){const t=(r.a0||0)+m.c*u;g.moveTo(...P(t,rr));g.arc(0,0,rr,t,t+u*.66)}g.stroke()}},
