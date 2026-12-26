@@ -319,7 +319,9 @@ function step(dt){
   if(L[4]&&S.said.length<=n){ // it waits for an answer, and the wait is measured
    if(!S.asking){S.asking=true;S.wait=0;ask(L[4]);tone(SCALE[8],{len:.5,vol:.05});tone(SCALE[10],{at:ac?ac.currentTime+.12:0,len:.7,vol:.045})}
    S.wait+=dt;S.t=0}
-  if(S.pause>0){S.pause-=dt;S.t=0;say(L[0],'','Someone else allowed it.',true)}else say(L[0],L[1],'',true);
+  if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no seems to have worked
+   if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],'','Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
+  else say(L[0],L[1],'',true);
   S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
   if(S.t>=len){S.rings[L[2]].over=1;if(n===2)S.rings[7].over=1;S.n++;S.t=0;tone(SCALE[8+n],{len:.5,vol:.07});
    if(S.n===LAST.length){S.rings[8].over=S.rings[0].over=1;S.phase='silence';S.heat=.42;S.gone=0;S.hold=0;say('','','',true);ptr.down=false}}}
@@ -607,12 +609,13 @@ function record(){
 function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);said='';say('','Let go','Something is still warm. Press and hold it.');layout();cv.focus({preventScroll:true})}
 
 /* ---------- permission ---------- */
+const OVERRULED=2.8; // seconds "Someone else allowed it" stays
 // the button never moves. on the fourth ask it says something else
 function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
 function answer(ok){
  if(!S.asking||S.wait<.25)return;
  S.asking=false;S.said.push(S.wait);$('ask').classList.remove('on');ptr.down=ptr.space=false;
- if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=2.8;tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
+ if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=OVERRULED+1.2;tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
 }
 
 /* ---------- skipping ahead ---------- */
