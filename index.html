@@ -23,7 +23,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:no
 @keyframes sharpen{0%{opacity:0;filter:blur(3px)}100%{filter:blur(0)}}
 @keyframes appear{0%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#words p.gone{filter:none;transform:none}#words span,.machine #words span{animation-name:appear}}
-#date{font-size:22px;line-height:28px;opacity:.9;min-height:28px}.machine #date{font-size:19px}
+#date{font-size:clamp(17px,5.6vw,22px);line-height:28px;opacity:.9;min-height:28px}.machine #date{font-size:clamp(16px,5.2vw,19px)}
 #verb,#line{text-wrap:balance}
 #verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:58px}
 #line{font-size:19px;min-height:27px}
@@ -84,11 +84,11 @@ const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);return'#'+a.map((v,i)=>Math.round(lerp(v,b
 /* ---------- the ages ---------- */
 // end: said instead of "Let go." where the hand is not holding anything. fill: ring colour, mark: what is made on it, bg: the world outside it
 const AGES=[
- {name:'Fire',when:'400,000 years ago',verb:'Hold.',give:'The stones will keep it.',after:'You slept safely through the night.',fill:'#4a160c',mark:'#f2a03d',bg:'#0d0908'},
- {name:'Blades',when:'300,000 years ago',end:'Put it down.',verb:'Strike.',give:'The edge will do the cutting.',after:'Your hands were no longer enough.',fill:'#9c3520',mark:'#ecd7b4',bg:'#1a0f0c'},
- {name:'Farming',when:'12,000 years ago',verb:'Sow.',give:'The field will feed you.',after:'You stopped wandering.',fill:'#dba43e',mark:'#2c5531',bg:'#2b1911'},
- {name:'Writing',when:'5,000 years ago',verb:'Write in the clay.',give:'The clay will remember.',after:'You were free to forget.',fill:'#e9cdae',mark:'#54200f',bg:'#49301f'},
- {name:'Engines',when:'250 years ago',verb:'Turn the wheel.',give:'The engine will not tire.',after:'You learned to keep its hours.',fill:'#201f24',mark:'#dc3a2b',bg:'#665a52'},
+ {name:'Fire',when:'400,000 years ago, the first campfires',verb:'Keep the fire alive.',give:'The stones will keep it.',after:'You slept safely through the night.',fill:'#4a160c',mark:'#f2a03d',bg:'#0d0908'},
+ {name:'Blades',when:'300,000 years ago, stone blades',end:'Put it down.',verb:'Strike.',give:'The edge will do the cutting.',after:'Your hands were no longer enough.',fill:'#9c3520',mark:'#ecd7b4',bg:'#1a0f0c'},
+ {name:'Farming',when:'12,000 years ago, the first fields',verb:'Sow.',give:'The field will feed you.',after:'You stopped wandering.',fill:'#dba43e',mark:'#2c5531',bg:'#2b1911'},
+ {name:'Writing',when:'5,000 years ago, the first writing',verb:'Write in the clay.',give:'The clay will remember.',after:'You were free to forget.',fill:'#e9cdae',mark:'#54200f',bg:'#49301f'},
+ {name:'Engines',when:'250 years ago, the first engines',verb:'Turn the wheel.',give:'The engine will not tire.',after:'You learned to keep its hours.',fill:'#201f24',mark:'#dc3a2b',bg:'#665a52'},
  {name:'Computers',when:'80 years ago, the first computers',verb:'Switch them on.',end:'Leave them running.',give:'They will count for you.',after:'You stopped counting.',fill:'#2142ba',mark:'#f5f1e6',bg:'#a3b0c4'},
  {name:'Networks',when:'35 years ago, the internet',end:'Stay connected.',verb:'Connect.',give:'It will find the others for you.',after:'No one was far away. No one was close.',fill:'#a4caec',mark:'#17379c',bg:'#c6d3e0'},
  {name:'Phones',when:'20 years ago, the smartphone',end:'Keep looking.',verb:'Look.',give:'It will learn what you like.',after:'',fill:'#f4b6c3',mark:'#bd1c4b',bg:'#e2e6eb'},
@@ -134,13 +134,15 @@ function layout(snap){
 let said='',modern=false,turning=false,hint='Press and hold the ember.';
 const FLARE=2.6; // seconds into the dark before the ember lights up
 // how words come and go, in seconds: slowly by the fire, quicker with every age, slowly again once it is over.
-// in: one word appearing, step: between words, out: leaving, gap: the empty moment before the next ones
+// lead: how long a new date stands alone before its instruction. in: one word appearing, step: between words, out: leaving, gap: the empty moment before the next ones
 function manner(hinting){
  if(hinting)return{in:.5,step:.03,out:.3,gap:.05};
  if(S.phase==='title')return{in:2,step:.2,out:.8,gap:.2};
  const e=['play','give','after'].includes(S.phase)?S.age/8:S.phase==='rush'||(S.phase==='beyond'&&S.seg<HUSH)?.8:0;
- return{in:lerp(1.8,.5,e),step:lerp(.15,.04,e),out:lerp(.8,.3,e),gap:lerp(.2,.06,e)};
+ return{in:lerp(1.8,.5,e),step:lerp(.15,.04,e),out:lerp(.8,.3,e),gap:lerp(.2,.06,e),lead:lerp(1.5,.45,e)};
 }
+// seconds into an age before its instruction has been said. hints wait for it
+const told=()=>{const m=manner();return m.out+m.gap+m.lead+m.in*.8};
 // fireside or modern lettering. it changes only once the old words have faded, so call it before say()
 function face(m,now){
  if(m===modern&&!now)return;modern=m;turning=!now;
@@ -154,10 +156,10 @@ function put(e,v,m,wait){
 function say(date,verb,line,fast){
  const k=[date,verb,line].join('|');if(k===said)return;said=k;
  const now=[date,verb,line],els=LINES.map($),was=els.map(e=>e.want||''),m=manner(S.phase==='play'&&was[1]===verb&&verb);
- const leaving=turning||els.some((e,n)=>e.textContent&&was[n]!==now[n]);let order=0; // nothing new until the old words are gone
+ const leaving=turning||els.some((e,n)=>e.textContent&&was[n]!==now[n]);let order=0,dated=0; // nothing new until the old words are gone
  els.forEach((e,n)=>{const v=now[n];if(was[n]===v)return;e.want=v;clearTimeout(e.timer);
   if(fast){put(e,v);return}
-  const wait=v?order++*m.in*.45:0;e.style.setProperty('--out',m.out+'s');e.classList.add('gone');e.timer=setTimeout(()=>put(e,v,m,wait),leaving?(m.out+m.gap)*1000:20)});
+  const wait=v?n===1&&dated?m.lead||0:order++*m.in*.45:0;if(!n&&v)dated=1;e.style.setProperty('--out',m.out+'s');e.classList.add('gone');e.timer=setTimeout(()=>put(e,v,m,wait),leaving?(m.out+m.gap)*1000:20)});
 }
 function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.want='';put(e,'')}}
 
@@ -242,7 +244,7 @@ const WORK=[
   w.s=lerp(w.s,w.left>0?1:0,1-exp(-dt*3));
   const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
   S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),.16,1);
-  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Stay close to the fire.':'';
+  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Stay close to the fire.':S.idle>.8?'Press and hold.':'';
   if(safe){S.p+=dt/20;S.lastSpark=(S.lastSpark||0)-dt;if(S.lastSpark<0){S.lastSpark=.3;const a=rnd(TAU),r=rnd(EDGE[1]-.012,EDGE[0]+.02);mark({a,r,s:rnd(.0065,.002),b:S.t})}}
   S.lit=lerp(S.lit,.1+.2*S.p*S.heat+.05*S.heat,1-exp(-dt*3));
  },
@@ -342,10 +344,10 @@ function step(dt){
   if(S.glow>=1){S.lastT=S.clock=S.hold=0;tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});document.body.classList.remove('dawn');begin(0)}}
  else if(S.phase==='play'){WORK[i](dt);
   if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5||i===6;S.held=ptr.down?(S.held||0)+dt:0;
-   if(i===6)S.sub=S.t>1.4&&!S.links.length?'Tap once.':''; // one is enough, it grows from there
-   else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.t>1.4&&S.p<.4?'Tap, again and again.':'';
-   if((i===0||taps)&&S.t>1.2)say(a.when,a.verb,S.sub);
-   if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
+   if(i===6)S.sub=!S.links.length?'Tap once.':''; // one is enough, it grows from there
+   else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.p<.4?'Tap, again and again.':'';
+   if((i===0||taps)&&S.t>told())say(a.when,a.verb,S.sub);
+   if(S.p>=1&&(i<5||S.t>3.3||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
   if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.lull+=dt;if(!ptr.down||S.free)S.free+=dt; // the stones come only once you let go: a second after the words, and a moment after your hand opens
    if(S.lull>2.2&&S.free>.4)S.stones+=dt;const n=down();
