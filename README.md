@@ -30,3 +30,5 @@ If you want to change something, start here:
 Finished rings are kept as images instead of being redrawn every frame. Without that, the fastest section stutters.
 
 The dates are approximate. Fire comes before tools for the sake of the story, although simple stone tools are older.
+
+Made by Claude, at the end of 2026.

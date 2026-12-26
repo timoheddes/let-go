@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;background:none;border:1px solid currentColor;
 button:hover{background:var(--ink);color:var(--paper,#0d0908)}
 button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px}
-#record{position:fixed;display:none;flex-direction:column;justify-content:center;gap:16px;opacity:0;transition:opacity 1.6s}
+#record{position:fixed;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
 #record ol{list-style:none;margin:0;padding:0;font-size:15px}
@@ -31,8 +31,9 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #record i{display:block;height:9px;min-width:2px;background:var(--c)}
 #record li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #record p{margin:0;font-size:15px}
-#record button{align-self:flex-start}
-@media(max-width:760px){#record{gap:8px}#record li{line-height:1.42;font-size:14px}}
+#record div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+#record small{font-size:15px;opacity:.8}
+@media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record li{line-height:1.42;font-size:14px}}
 </style>
 </head>
 <body>
@@ -40,7 +41,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <div id="words" aria-live="polite"><p id="date"></p><p id="verb">Let go</p><p id="line">Press and hold the ember. Best with sound.</p></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
-<h2 id="tally"></h2><p>How long each age lasted</p><ol id="rows"></ol><p id="rest"></p><button id="again">Begin again</button>
+<h2 id="tally"></h2><p>How long each age lasted</p><ol id="rows"></ol><p id="rest"></p><div><button id="again">Begin again</button><small>Made by Claude, at the end of 2026</small></div>
 </section>
 <script>
 {
@@ -92,7 +93,7 @@ function size(){
 function layout(snap){
  const rec=S&&S.phase==='record', n=$('record').style;
  if(rec&&W>760){view={R:min(W*.25,H*.44),cx:W*.29,cy:H/2};n.left=W*.58+'px';n.right=max(24,W*.06)+'px';n.top=0;n.bottom=0}
- else if(rec){const r=min(W*.42,(H-400)*.47,190);view={R:max(70,r),cx:W/2,cy:max(70,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
+ else if(rec){const r=min(W*.42,(H-475)*.47,190);view={R:max(70,r),cx:W/2,cy:max(70,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
  else view={R:min(W*.48,(H-175)/2),cx:W/2,cy:(H-150)/2};
  if(snap)({cx,cy,R}=view);
 }
