@@ -114,7 +114,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 let S;
 const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
- bits:[],go:1,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
+ bits:[],go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
 let W,H,DPR,cx,cy,R, view={cx:0,cy:0,R:1};
 
@@ -423,7 +423,8 @@ function step(dt){
  if(S.stop>0){S.stop-=dt;dt*=.04} // the instant a blow lands
  const i=S.age,k=(r)=>1-exp(-dt*r),no=S.pause>OVERRULED;
  // S.go is how fast the world runs. a refusal stops it; it starts again just after someone else has allowed it
- S.go=S.cold?lerp(S.go,IDLE,k(1.3)):S.pause>OVERRULED-.35?lerp(S.go,0,k(16)):lerp(S.go,1,k(4));if(S.go<.004)S.go=0;
+ S.brake=clamp(S.brake+(S.pause>OVERRULED-.35?dt:-dt)/HALT); // slows down and starts again at the same pace
+ S.go=S.cold?lerp(S.go,IDLE,k(1.3)):S.brake>0?1-ease(S.brake):lerp(S.go,1,k(4));
  S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt*S.go;if(S.cold)S.lastT-=dt*(1-S.go); // slowed down, but still counted
  S.grit=lerp(S.grit,modern?.35:1,k(1.5));S.pale=lerp(S.pale,S.cold?1:S.age===5&&S.phase==='play'?1-S.p:0,k(S.cold?1.5:3));
  // pointer into world space; each age it answers you a little later
@@ -810,6 +811,7 @@ function record(){
 function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=false;face(false,true);wipe();hint='Something is still warm. Press and hold it.';document.body.classList.add('dawn');layout();cv.focus({preventScroll:true})}
 
 /* ---------- permission ---------- */
+const HALT=.9; // seconds it takes to stop after a "Not now", and to get going again
 const OVERRULED=2.8; // seconds "Someone else allowed it" stays
 const STILL=[2.5,1.8,1.2,.5]; // seconds the world stands still after your first no, your second, and so on
 // the button never moves. on the fourth ask it says something else
@@ -817,7 +819,7 @@ function ask(yes){$('yes').textContent=yes;$('ask').classList.add('on')}
 function answer(ok){
  if(!S.asking||S.wait<.25)return;
  S.asking=false;S.said.push(S.wait);$('ask').classList.remove('on');ptr.down=ptr.space=false;
- if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=OVERRULED+STILL[S.no-1];tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
+ if(ok){hiss(1500,{len:.04,vol:.25,q:4});tone(SCALE[9+S.said.length],{len:.5,vol:.07})}else{S.no++;S.pause=OVERRULED+HALT+STILL[S.no-1];tone(SCALE[4],{len:.6,vol:.08,to:SCALE[3]})}
 }
 
 /* ---------- skipping ahead ---------- */
