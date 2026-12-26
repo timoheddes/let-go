@@ -278,7 +278,7 @@ const TAKES=.45; // how far you have to turn it before it turns by itself
 function engine(dt){
  if(S.age<4)return;const k=v=>1-exp(-dt*v),r=S.rings[4],here=S.age===4,play=here&&S.phase==='play',motor=here&&!!r.spin&&S.phase!=='after',q=clamp((S.p-TAKES)/(1-TAKES));
  if(motor)S.wheel=lerp(S.wheel,r.spin*(play?lerp(4.6,10,q):11)*(calm?.35:1),k(1.3));
- else S.wheel*=exp(-dt*(play?.7:.3)); // it slows to the pace it will keep for good
+ else S.wheel*=exp(-dt*(play?.7:.75)); // it slows to the pace it will keep for good
  if(abs(S.wheel)<.001)S.wheel=0;
  const turned=S.wheel*dt,was=floor(S.turn/(TAU/8));r.rot+=turned;S.turn+=abs(turned);
  S.soot=lerp(S.soot,play?S.p*.8:here?1:0,k(here?1.2:2.5));
@@ -354,9 +354,9 @@ const WORK=[
   for(let k=was;k<min(48,floor(S.p*48));k++)mark({a:k/48*TAU});
  },
  ()=>{ // one switch, then two, then four
-  if(!ptr.hit||(S.cold&&S.t<.55))return;if(S.cold)thaw();const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;r.flash=S.t;
+  if(!ptr.hit)return;S.cold=false;const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;r.flash=S.t;
   for(let k=2**n-1;k<2**(n+1)-1&&k<255;k++){const s=floor(k/3);mark({c:(s%2?-1:1)*Math.ceil(s/2),row:k%3,b:S.t+(k-2**n)*.0016})}
-  S.p=(n+1)/8;const T=ac?ac.currentTime:0;hiss(4600,{len:.014,vol:n?.35:.7,q:.9,room:n?.2:1.4});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4}); // a click. the first one is alone in the room
+  S.p=(n+1)/8;const T=ac?ac.currentTime:0;hiss(4600,{len:.014,vol:n?.35:.5,q:.9,room:n?.2:1.1});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4}); // a click, clearest the first time
   if(n)tone(SCALE[7+n%7],{len:.13,vol:.06,type:'square'});for(let k=1;k<min(18,2**n);k++)hiss(rnd(6200,3800),{at:T+k*2**n*.0016/min(18,2**n)+.02,len:.008,vol:.09,q:3,room:.2}); // relays
  },
  dt=>{ // the first link is yours
@@ -380,17 +380,11 @@ function copy(n){while(S.copies.length<n){const k=S.copies.length,G=S.lite;
 function begin(i){
  S.phase='play';S.age=i;S.t=0;S.p=0;S.sub='';S.idle=0;ptr.fresh=true;S.lastA=null;
  if(i===1)S.rings[1].marks=Array.from({length:11},(_,k)=>({a:(k+rnd(.15,-.15))/11*TAU-1.2,hit:0,chips:[],sh:Array.from({length:8},()=>rnd(1.1,.8))}));
- const a=AGES[i];if(i===5){freeze();return}face(i>4);say(a.when,a.verb,'');
+ const a=AGES[i];if(i===5)S.cold=true;face(i>4);say(a.when,a.verb,'');
 }
-// the machines arrive as a cut, not a fade: mid-beat, everything stops. no sound, no grain, no warmth, even the fire stands still.
-// it stays that way until the player throws the first switch
-const COLD=.8; // seconds before the words come, too
-function freeze(){
- S.cold=true;S.go=0;S.wheel=S.shake=S.grit=0;S.pale=1;S.smoke=[];S.bits=[];S.bgf=null;S.bg=AGES[5].bg;S.zoom=.95/EDGE[6];
- if(ac){out.gain.cancelScheduledValues(ac.currentTime);out.gain.setValueAtTime(0,ac.currentTime)}
- face(true,true);wipe();
-}
-function thaw(){S.cold=false;if(ac)out.gain.setValueAtTime(muted?0:.8,ac.currentTime)}
+// between the engine and the machines everything winds down: the wheel slows, the smoke clears, the older rings go grey and the fire
+// barely moves. only a faint hum is left, until the player throws the first switch (S.cold)
+const IDLE=.12; // how fast the world still runs while it waits
 function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
@@ -403,9 +397,9 @@ function step(dt){
  if(S.stop>0){S.stop-=dt;dt*=.04} // the instant a blow lands
  const i=S.age,k=(r)=>1-exp(-dt*r),no=S.pause>OVERRULED;
  // S.go is how fast the world runs. a refusal stops it; it starts again just after someone else has allowed it
- S.go=S.cold?0:S.pause>OVERRULED-.35?lerp(S.go,0,k(16)):lerp(S.go,1,k(4));if(S.go<.004)S.go=0;
- S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt*S.go;if(S.cold)S.lastT-=dt; // stopped, but still counted
- S.grit=lerp(S.grit,S.cold?0:modern?.35:1,k(2));S.pale=lerp(S.pale,S.cold?1:S.age===5&&S.phase==='play'?1-S.p:0,k(3));
+ S.go=S.cold?lerp(S.go,IDLE,k(1.3)):S.pause>OVERRULED-.35?lerp(S.go,0,k(16)):lerp(S.go,1,k(4));if(S.go<.004)S.go=0;
+ S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt*S.go;if(S.cold)S.lastT-=dt*(1-S.go); // slowed down, but still counted
+ S.grit=lerp(S.grit,modern?.35:1,k(1.5));S.pale=lerp(S.pale,S.cold?1:S.age===5&&S.phase==='play'?1-S.p:0,k(S.cold?1.5:3));
  // pointer into world space; each age it answers you a little later
  if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
  else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
@@ -430,8 +424,7 @@ function step(dt){
   if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5||i===6;S.held=ptr.down?(S.held||0)+dt:0;
    if(i===6)S.sub=!S.links.length?'Tap once.':''; // one is enough, it grows from there
    else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.p<.4?'Tap, again and again.':'';
-   if(i===5&&S.t>COLD&&!said)say(a.when,a.verb,'');
-   if((i===0||taps)&&S.t>told()+(i===5?COLD:0))say(a.when,a.verb,S.sub);
+   if((i===0||taps)&&S.t>told())say(a.when,a.verb,S.sub);
    if(S.p>=1&&(i<5||S.t>3.3||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
   if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.lull+=dt;if(!ptr.down||S.free)S.free+=dt; // the stones come only once you let go: a second after the words, and a moment after your hand opens
@@ -478,7 +471,7 @@ function step(dt){
  night(dt);season(dt);clay(dt);engine(dt);if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
- S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
+ S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:S.cold?1.4:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
  S.dark=lerp(S.dark,lerp(lerp(dark,.25,S.day),.06,S.warm),k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
  if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
  S.shake=max(0,S.shake-dt*7);if(S.kick&&!((S.kick.v*=exp(-dt*13))>.01))S.kick=null;S.sag=max(0,(S.sag||0)-dt*.6);
@@ -492,7 +485,7 @@ function step(dt){
  for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
  else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
-  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*S.go*(1-.6*S.hush),S.go<.9?.08:.6);
+  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*max(S.go,S.cold?.5:0)*(1-.6*S.hush),S.go<.9&&!S.cold?.08:.6);
   drone.f.frequency.setTargetAtTime(held?900:220+i*70,ac.currentTime,.8);
   level(riser,rush?(.012+S.n*.011)*S.go:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?S.go<.9?.08:.3:.04);
   riser.os.forEach((o,j)=>o.frequency.setTargetAtTime([146.83,220,293.66,440][j]*(rush?1.6**(S.n+S.t):4),ac.currentTime,.12))}
@@ -672,7 +665,7 @@ function disc(shrink){
  const L=AGES[S.age],top=S.phase==='title'?-1:S.age;
  for(const s of S.smoke){const[x,y]=P(s.a,s.r),q=(.035+.085*(1.2-s.l))*(1+.9*S.soot),c=rgb(mix('#17151a','#8a7d75',S.soot)),f=g.createRadialGradient(x,y,0,x,y,q); // soft, or it looks like bubbles
   f.addColorStop(0,`rgba(${c},.5)`);f.addColorStop(.5,`rgba(${c},.24)`);f.addColorStop(1,`rgba(${c},0)`);g.globalAlpha=clamp(s.l)*(.75+.25*S.soot);g.fillStyle=f;g.fillRect(x-q,y-q,q*2,q*2)}g.globalAlpha=1;
- for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&i!==5&&S.phase==='play'?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
+ for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&S.phase==='play'?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
   g.save();g.rotate(r.rot);
   if(S.age>i+(i===2?1:0)||(moving&&born===1)){r.img??=layer(full*1.05,i<3?2.6:1,()=>ring(i,full,!moving));stamp(r.img);if(moving){g.fillStyle=g.strokeStyle=AGES[i].mark;DRAW[i](r,a,full)}}
   else ring(i,lerp(a,full,born),born>.6);
@@ -820,7 +813,7 @@ addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){ptr.space=false;if(ptr.kbd)ptr.down=false;if(performance.now()-pressed<350)tap(0,0)}});
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();awake()});
-$('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted||S.cold?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
+$('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
 $('again').onclick=restart;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 $('flip').onclick=()=>chart(S.chart.st>1?0:3);
 addEventListener('resize',size);
