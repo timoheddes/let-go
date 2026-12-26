@@ -340,7 +340,7 @@ function step(dt){
   zoom=1;bg='#ffffff';const hot=ptr.down&&hypot(S.cur.x,S.cur.y)*S.zoom<.34;
   S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));
   if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>8)S.heat=max(0,S.heat-dt*.026);
-  if(S.hold>.04)say('','','');else if(S.t>10.5)say('','','The fire is low.');else if(S.t>3)say('','','Everything is taken care of.');
+  if(S.hold>.04)say('','','');else if(S.t>10.5)say('','','The fire is burning low.');else if(S.t>3)say('','','Everything is taken care of.');
   const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
   if(S.hold>=1){S.phase='end';S.ending='held';S.t=0;face(false)}
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
