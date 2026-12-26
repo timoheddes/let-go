@@ -142,6 +142,7 @@ function say(date,verb,line,fast){
 let ac,out,wet,noise,muted=false,drone,riser,beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
 function wake(){
+ awake();
  if(ac){if(ac.state!=='running')ac.resume().catch(()=>{});return}
  try{ac=new(window.AudioContext||webkitAudioContext)()}catch(e){return}
  out=ac.createGain();out.gain.value=muted?0:.8;const comp=ac.createDynamicsCompressor();out.connect(comp).connect(ac.destination);
@@ -650,6 +651,18 @@ function advance(dt){
  for(let k=S.skip?(S.phase==='beyond'&&S.seg<2?4:9):1;k>0;k--){step(dt);const b=beat();if(b!==S.beat){S.beat=b;S.beatAt=performance.now();if(S.skip){S.skip='';break}}}
 }
 
+/* ---------- keeping the screen on ---------- */
+// long stretches are only watched, so the screen must not dim: from the first fire until the last page has finished.
+// browsers drop the lock when the page is hidden and some refuse it without a recent touch, so awake() is called again on
+// every new phase, every touch and every return to the page. where it is not supported, nothing happens
+let lamp=null,lighting=false,stage='';
+function awake(){
+ const want=S.phase!=='title'&&!S.finished;
+ if(!want){if(lamp){const l=lamp;lamp=null;l.release().catch(()=>{})}return}
+ if(lamp||lighting||document.hidden||!navigator.wakeLock)return;
+ lighting=true;navigator.wakeLock.request('screen').then(l=>{lamp=l;l.addEventListener('release',()=>{if(lamp===l)lamp=null});lighting=false;awake()}).catch(()=>{lighting=false});
+}
+
 /* ---------- hands ---------- */
 let pressed=0;
 const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false};
@@ -661,7 +674,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(S.asking){if(!e.repeat)answer(true);return}if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){ptr.space=false;if(ptr.kbd)ptr.down=false;if(performance.now()-pressed<350)tap(0,0)}});
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
-document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();awake()});
 $('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
 $('again').onclick=restart;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 $('flip').onclick=()=>chart(S.chart.st>1?0:3);
@@ -669,7 +682,7 @@ addEventListener('resize',size);
 
 S=fresh();size();grain();
 let last=performance.now();
-const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();requestAnimationFrame(frame)};
+const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();if(S.phase==='record'&&S.chart?.st===3)S.finished=true;const p=S.phase+!!S.finished;if(p!==stage){stage=p;awake()}requestAnimationFrame(frame)};
 requestAnimationFrame(frame);
 }
 </script>
