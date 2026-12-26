@@ -36,4 +36,4 @@ The dates are approximate. Fire comes before tools for the sake of the story, al
 
 The ember at the start and the last fire were inspired by Ram Dass's words in "Sit Around the Fire" by Jon Hopkins, with East Forest (2021). None of the text or music is used here.
 
-Made by Claude, at the end of 2026.
+Made by Timo and Claude, at the end of 2026.
