@@ -304,10 +304,11 @@ function step(dt){
   if(S.phase==='play'){const a=AGES[i];const taps=i===1||i===5;S.held=ptr.down?(S.held||0)+dt:0;
    if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.t>1.4&&S.p<.4?'Tap, again and again.':'';
    if((i===0||taps)&&S.t>1.2)say(a.when,a.verb,S.sub);
-   if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',a.give,i>5);tone(SCALE[5],{len:2,vol:.05})}}}
+   if(S.p>=1&&(i<5||S.t>2.9||i>7)){S.phase='give';S.t=0;say('',a.end||'Let go.',i?a.give:'',i>5);tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
-  if(i===0){const down=()=>floor((S.stones-.7)/LAY)+1,was=down();S.stones+=dt;const n=down(); // the stones are set down one by one, whether or not you are still holding
-   if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}}
+  if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.stones+=dt;const n=down(); // the stones are set down one by one, whether or not you are still holding
+   if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}
+   if(S.stones<.8+STONES*LAY)S.t=0;else say('','Let go.',AGES[0].give)} // the line waits for the last stone, and the time to read it starts there
   if(i===2)S.rings[2].marks.forEach(m=>m.g=min(1,m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
   if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>PROMISE[i])give()}
  else if(S.phase==='after'){const n=min(8,i+1);if(i<8){bg=mix(AGES[i].bg,AGES[n].bg,.5)}
@@ -407,7 +408,7 @@ function putGlyph(gl,x,y,s,rot){const c=cos(rot)*s,n=sin(rot)*s;for(let i=0;i<gl
 const STONES=13, LAY=.17; // how many stones ring the fire, and the seconds between them
 const DRAW=[
  (r,a,b)=>{for(const m of r.marks){g.globalAlpha=.55+.45*sin(S.clock*3+m.a*9);g.beginPath();g.arc(...P(m.a,m.r),m.s,0,TAU);g.fill()}g.globalAlpha=1;
-  if(r.vel||S.age>0||S.phase==='give'){g.fillStyle='#8d7a68';for(let k=0;k<STONES;k++){const j=(k+3)%STONES,q=S.age>0?1:ease(clamp((S.stones-.5-j*LAY)/.26)),z=calm?1:1.5-.5*q;if(q<=0)continue; // from the top, clockwise
+  if(r.vel||S.age>0||S.phase==='give'){g.fillStyle='#8d7a68';for(let k=0;k<STONES;k++){const j=(k+3)%STONES,q=S.age>0?1:ease(clamp((S.stones-.2-j*LAY)/.26)),z=calm?1:1.5-.5*q;if(q<=0)continue; // from the top, clockwise
    g.globalAlpha=q;g.beginPath();g.ellipse(...P(k/STONES*TAU,EDGE[0]+.013),(.013+.003*sin(k*5))*z,.0165*z,k/STONES*TAU,0,TAU);g.fill()}g.globalAlpha=1}},
  (r,a,b)=>{const m0=(a+b)/2,h=(b-a)*.4;for(const m of r.marks){g.save();g.rotate(m.a);g.translate(m0,0);g.beginPath();
    if(m.hit<2){m.sh.forEach((q,k)=>{const t=k/8*TAU,s=q*h*(m.hit?.82:1);const x=cos(t)*s*(m.hit?1.12:.9),y=sin(t)*s*(m.hit?.62:.85);k?g.lineTo(x,y):g.moveTo(x,y)});g.fillStyle=m.hit?'#c9ab86':'#6d6158'}
