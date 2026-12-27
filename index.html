@@ -40,6 +40,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 .turning #mute:not(:focus-visible){opacity:0;transition-duration:.25s}
 #record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
+#c,#record{cursor:none} /* you are the ring */
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
 #record ol{list-style:none;margin:0;padding:0;font-size:15px}
 #record li{display:grid;grid-template-columns:84px minmax(0,1fr) 52px;gap:10px;align-items:center;line-height:1.65}
@@ -746,8 +747,7 @@ function paint(){
 }
 // your hand, as a ring
 function you(z){
- cv.style.cursor=S.phase!=='record'||S.again>0?'none':S.near?'pointer':'default'; // on the last page it is an ordinary cursor, until you reach into the ashes
- if((ptr.seen||ptr.kbd)&&(S.phase!=='record'||S.again>0)&&S.phase!=='beyond'){const small=['silence','end','fade','record'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=['silence','fade','record'].includes(S.phase)?S.hold<.4:S.age>4;
+ if((S.phase==='record'?S.again>0||(ptr.seen&&!ptr.kbd&&!ptr.touch):ptr.seen||ptr.kbd)&&S.phase!=='beyond'){const small=['silence','end','fade','record'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=['silence','fade','record'].includes(S.phase)?S.hold<.4:S.age>4;
   g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);if(ptr.down&&!(S.lift&&S.age===3))g.fill();
   for(const[c,l,al]of lum?[['#fff',6.5,.85],['#2a1d18',2.5,1]]:[['#120a07',6,.5],['#fff',2.5,1]]){g.strokeStyle=c;g.lineWidth=l/z;g.globalAlpha=al;g.stroke()} // a light and a dark ring, so one of them always shows
   if(S.phase==='give'&&S.age<5&&ptr.down){const m=manner(),t=S.offered-(m.out+m.gap+m.in+m.step);if(t>0){g.globalAlpha=.7*min(1,t*2);g.beginPath();g.arc(S.cur.x,S.cur.y,(s+8+(t*22)%26)/z,0,TAU);g.stroke()}} // only once the words asking for it can be read
@@ -967,6 +967,7 @@ const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false;ptr.t
 cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pressed=performance.now();wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
+$('record').addEventListener('pointermove',e=>{if(e.isPrimary&&!ptr.down)move(e)}); // the ring goes on behind the words
 $('record').addEventListener('click',e=>{if(!e.target.closest('button'))chartTap()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(S.asking){if(!e.repeat)answer(true);return}if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
