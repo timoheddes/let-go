@@ -10,7 +10,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:#0d0908;color-scheme:dark}
 body{--ink:#f3e4cf;color:var(--ink);font:18px/1.4 "IM Fell DW Pica",Georgia,serif;-webkit-user-select:none;user-select:none}
-body.machine{font-family:"Inter Tight",system-ui,sans-serif}
+body.machine,#record.modern{font-family:"Inter Tight",system-ui,sans-serif}#record.fireside{font-family:"IM Fell DW Pica",Georgia,serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
 #words{position:fixed;left:16px;right:16px;bottom:0;height:174px;text-align:center;pointer-events:none}
 #words p{margin:0}#words #verb{margin:9px 0 10px}
@@ -37,6 +37,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #ask button{width:148px;padding:0 8px;font-size:17px}
 #yes{background:var(--ink);color:var(--paper);border-color:var(--ink)}#yes:hover{opacity:.82}
 #mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px;transition:opacity 1.8s}.dawn #mute:not(:focus-visible){opacity:0}
+.turning #mute:not(:focus-visible){opacity:0;transition-duration:.25s}
 #record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
@@ -148,9 +149,10 @@ function manner(hinting){
 const told=()=>{const m=manner();return m.out+m.gap+m.lead+m.in*.8};
 // fireside or modern lettering. it changes only once the old words have faded, so call it before say()
 function face(m,now){
- if(m===modern&&!now)return;modern=m;turning=!now;
- const set=()=>{document.body.classList.toggle('machine',modern);turning=false};now?set():setTimeout(()=>{if(m===modern)set()},manner().out*1000+40);
+ if(m===modern&&!now)return;modern=m;turning=!now;document.body.classList.toggle('turning',turning); // the sound button steps out while the lettering changes
+ const set=()=>{document.body.classList.toggle('machine',modern);document.body.classList.remove('turning');turning=false};now?set():setTimeout(()=>{if(m===modern)set()},manner().out*1000+40);
 }
+for(const w of[400,500])document.fonts?.load(w+' 1em "Inter Tight"').catch(()=>{}); // ready before it is needed, or another typeface shows first
 const LINES=['date','verb','line'];
 function put(e,v,m,wait){
  e.classList.remove('gone');e.textContent='';if(!m){e.textContent=v;return}
@@ -870,6 +872,7 @@ function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;sign(dt);undate(dt);
  if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
 function chartTap(){const C=S.chart;if(!C||S.t<1.5)return;if(C.st===0&&!S.seen)chart(calm?3:1);else if(C.st===2)C.t=GROW}
 function record(){
+ $('record').classList.toggle('modern',modern);$('record').classList.toggle('fireside',!modern); // its own lettering from the start: the page changes only after the last words have faded
  $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t);
  $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${HUES[i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
