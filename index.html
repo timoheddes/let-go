@@ -115,7 +115,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,heed:0,warmth:0,flash:9,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,heed:0,home:0,cover:0,back:false,flick:0,warmth:0,flash:9,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],lift:0,go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -127,7 +127,7 @@ function size(){
  if(S){S.rings.forEach(r=>{r.img=null;r.kept=false});S.gens=[];S.web=S.clean=S.text=S.inkd=null;S.drawn=0}
 }
 function layout(snap){
- const rec=S&&S.phase==='record', n=$('record').style;
+ const rec=S&&S.phase==='record'&&!S.home, n=$('record').style;
  if(rec&&W>760){view={R:min(W*.25,H*.44),cx:W*.29,cy:H/2};n.left=W*.58+'px';n.right=max(24,W*.06)+'px';n.top=0;n.bottom=0}
  else if(rec){const r=min(W*.42,(H-520)*.47,190);view={R:max(56,r),cx:W/2,cy:max(56,r)+20};n.left=n.right='20px';n.top=view.cy+view.R+12+'px';n.bottom='12px'}
  else view={R:min(W*.48,(H-WORDS-25)/2),cx:W/2,cy:(H-WORDS)/2};
@@ -358,7 +358,7 @@ const WORK=[
   else if((w.next-=dt)<=0&&S.p>.12&&S.p<.88){w.left=2.7;w.a=rnd(TAU);w.air=[];for(let n=calm?4:9;n--;)strand(rnd(.5,.2));hiss(480+120*S.p,{len:2.5,vol:.1+.12*S.p,q:.8,room:1})} // every gust is stronger than the last
   const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
   w.hand=lerp(w.hand,near?1:0,1-exp(-dt*9));w.safe=lerp(w.safe,safe?1:0,1-exp(-dt*7));
-  S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),.16,1);
+  S.cover=max(0,S.cover-dt/3.2);S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),S.back&&S.t<4?.42:.16,1); // the fire you have just lit gives you a moment
   S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Stay close to the fire.':S.idle>.8?'Press and hold.':'';
   if(safe){S.p+=dt/20;S.lastSpark=(S.lastSpark||0)-dt;if(S.lastSpark<0){S.lastSpark=.3;const a=rnd(TAU),r=rnd(EDGE[1]-.012,EDGE[0]+.02);mark({a,r,s:rnd(.0065,.002),b:S.t})}}
   S.lit=lerp(S.lit,(.1+.2*S.p*S.heat+.05*S.heat)*(1-.38*S.deep),1-exp(-dt*3));
@@ -566,7 +566,8 @@ function step(dt){
  S.bits=S.bits.filter(b=>(b.l-=dt)>0);for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.97;b.vy*=.97}
  S.smoke=S.smoke.filter(b=>(b.l-=dt*.4)>0);for(const b of S.smoke)b.r+=dt*(.05+.07*S.soot);
  if(S.ending==='out'&&S.phase==='end'&&S.t<3&&random()<.3)S.bits.push({x:rnd(.004,-.004),y:-.03,vx:rnd(.01,-.01),vy:-.1,l:1.4,c:'#9aa0a6',s:.004});
- for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
+ if(S.home){const e=ease(clamp(S.home)),f=S.from;cx=lerp(f.cx,view.cx,e);cy=lerp(f.cy,view.cy,e);R=lerp(f.R,view.R,e);if(!ptr.kbd){S.cur.x=(ptr.x-cx)/(R*S.zoom);S.cur.y=(ptr.y-cy)/(R*S.zoom)}} // the fire goes, your hand stays
+ else for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
  else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
   level(drone,S.phase==='title'?.07*S.glow:S.phase==='record'&&S.again>0?lerp(held?.17:0,.07,S.again):held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*max(S.go,S.cold?.5:0)*(1-.6*S.hush),S.go<.9&&!S.cold?.08:.6);
@@ -672,7 +673,7 @@ function glimmer(al,e){
 }
 function flame(h){ // ash, one ember, then three cut-paper tongues leaning with the wind
  h*=1-(S.sag||0);
- const start=S.phase==='title',t=S.clock+S.t*(start||S.phase==='record'?1:0),bare=S.wind.s*(1-.85*S.wind.safe),lean=-cos(S.wind.a)*bare*.075,sc=.028+.062*h;
+ const start=S.phase==='title',t=S.flick+S.clock+S.t*(start||S.phase==='record'?1:0),bare=S.wind.s*(1-.85*S.wind.safe),lean=-cos(S.wind.a)*bare*.075,sc=.028+.062*h;
  const up=start?ease(clamp((S.glow-.38)/.62)):clamp(h/.24),glow=start?clamp((.42+.5*S.glow+(calm?0:.09*sin(t*1.9)))*ease(clamp((S.dawn-.8)/2))+.4*sin(PI*clamp((S.dawn-FLARE)/2.4))):clamp(h*4);
  g.save();g.translate(0,.028);
  if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
@@ -765,7 +766,7 @@ function disc(shrink){
  const L=AGES[S.age],top=S.phase==='title'?-1:S.age;
  for(const s of S.smoke){const[x,y]=P(s.a,s.r),q=(.035+.085*(1.2-s.l))*(1+.9*S.soot),c=rgb(mix('#17151a','#8a7d75',S.soot)),f=g.createRadialGradient(x,y,0,x,y,q); // soft, or it looks like bubbles
   f.addColorStop(0,`rgba(${c},.5)`);f.addColorStop(.5,`rgba(${c},.24)`);f.addColorStop(1,`rgba(${c},0)`);g.globalAlpha=clamp(s.l)*(.75+.25*S.soot);g.fillStyle=f;g.fillRect(x-q,y-q,q*2,q*2)}g.globalAlpha=1;
- for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&S.phase==='play'?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
+ for(let i=top;i>=0;i--){const r=S.rings[i],a=EDGE[i],full=EDGE[i+1],born=i===S.age&&S.phase==='play'&&!(S.back&&!i)?ease(clamp(S.t*1.5)):1,moving=i===0||i===7;
   g.save();g.rotate(r.rot);
   if(S.age>i+(i===2?1:0)||(moving&&born===1)){r.img??=layer(full*1.05,i<3?2.6:1,()=>ring(i,full,!moving));stamp(r.img);if(moving){g.fillStyle=g.strokeStyle=AGES[i].mark;DRAW[i](r,a,full)}}
   else ring(i,lerp(a,full,born),born>.6);
@@ -802,7 +803,7 @@ function disc(shrink){
  if(S.hush>.01){g.globalAlpha=.5*S.hush;g.fillStyle='#1a0f09';g.beginPath();g.arc(0,0,EDGE[3]*1.005,0,TAU);g.fill();g.globalAlpha=1}
  // night: only what the fire reaches can be seen
  if(S.dark>.01){const f=S.lit*(1+(calm?0:.025*sin(S.clock*9)+.02*sin(S.clock*23))),gr=g.createRadialGradient(0,0,f*.18,0,0,f*1.25),c=[lerp(13,7,S.sky),lerp(9,11,S.sky),lerp(8,24,S.sky)].map(Math.round);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.55,`rgba(${c},${.28*S.dark})`);gr.addColorStop(1,`rgba(${c},${S.dark*.94})`);g.fillStyle=gr;g.fillRect(-4,-4,8,8)}
- if(S.again>.55){g.globalAlpha=ease(clamp((S.again-.55)/.4));g.fillStyle=S.bg;g.fillRect(-4,-4,8,8);g.globalAlpha=1} // in the end only the fire is left, as in the beginning
+ {const c=S.again?ease(clamp((S.again-.55)/.4)):ease(S.cover);if(c>0){g.globalAlpha=c;g.fillStyle=S.bg;g.fillRect(-4,-4,8,8);g.globalAlpha=1}} // in the end only the fire is left, as in the beginning
  if(S.sky>.02)stars(z);
  if(S.age===0)gust();
  flame(S.heat);company(z);
@@ -878,6 +879,7 @@ function undate(dt){
 // there is no button to begin again. there is a fire, and it has not gone out completely
 const SIT=40; // seconds with the last image before words say so, if the date has not gone by then
 function still(){if(S.told)return;S.told=true;reveal($('still'),S.ending==='held'?'Your fire is still burning.':'Something is still warm.',2500)}
+const HOMEWARD=2.6; // and then the seconds it takes to move back to the middle, alone in the dark
 const REKINDLE=4; // seconds you hold it before it burns
 const WARM=8; // seconds the ember stays lit after you last moved
 function spark(){
@@ -886,6 +888,7 @@ function spark(){
 }
 function rekindle(dt){
  if(S.chart?.st!==3){ptr.moved=false;return 0}
+ if(S.home){S.home+=dt/(calm?.05:HOMEWARD);if(S.home>=1)restart();return 1}
  S.sat+=dt;if(S.sat>SIT)still();
  // the fire is out until a hand moves over the circle. then something in it sparks, and stays warm for as long as you are around
  const over=ptr.kbd?ptr.space:ptr.moved&&hypot(ptr.wx,ptr.wy)<1.05;ptr.moved=false;S.flash+=dt;
@@ -901,7 +904,7 @@ function rekindle(dt){
  if(S.grip){
   if((S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.again,q:.7,room:1})}
   if(random()<dt*(4+10*S.again))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.again*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)})}
- if(S.again>=1){restart();return 1}
+ if(S.again>=1){S.home=1e-6;S.from={cx,cy,R};face(false);wipe();layout()}
  return ease(S.again);
 }
 const DATE=$('when').textContent;
@@ -920,10 +923,10 @@ function record(){
  S.restText=`It asked four times. You thought for ${q.join(', ')} and ${last} seconds. ${S.no?`You said no ${['','once','twice','three times','four times'][S.no]}. `:''}Then it stopped asking.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-// the fire you just lit is the first one. nothing is cut: it only moves to the middle, and everything around it is gone
+// the fire you just lit is the first one, in the middle again. nothing is cut: its light slowly finds the ground around it (S.cover)
 function restart(){
- const el=$('record'),{zoom,bg,dark,lit,cur,bits}=S;el.classList.remove('on');el.style.cssText='';
- S=Object.assign(fresh(),{zoom,bg,dark,lit,cur,bits,heat:.42,glow:1,found:true,dawn:9});beatAt=[];wipe();layout();
+ const el=$('record'),{zoom,bg,lit,cur,bits,white}=S,flick=S.flick+S.clock+S.t;el.classList.remove('on');el.style.cssText='';({cx,cy,R}=view);
+ S=Object.assign(fresh(),{zoom,bg,lit,cur,bits,white,flick,heat:.42,glow:1,found:true,dawn:9,back:true,cover:1});beatAt=[];
  tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});begin(0);cv.focus({preventScroll:true});
 }
 
