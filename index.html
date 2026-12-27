@@ -501,7 +501,7 @@ function step(dt){
    S.wait+=dt;S.t=0}
   insist();
   if(S.pause>0){const was=S.pause;S.pause-=dt;S.t=0; // for a moment your no has worked
-   if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],'','Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
+   if(S.pause>OVERRULED)say(L[0],L[1],'',true);else{say(L[0],L[1],'Someone else allowed it.',true);if(was>OVERRULED){hiss(1500,{len:.04,vol:.1,q:4,room:1});tone(SCALE[9+S.said.length],{len:.5,vol:.03,room:1})}}}
   else say(L[0],L[1],'',true);
   S.rings[L[2]].over=clamp(S.t/len);S.thin=n+clamp(S.t/len);if(n===2)S.rings[7].over=clamp(S.t/len);copy(230+floor((n+S.t/len)*70));
   if(S.t>=len){S.rings[L[2]].over=1;if(n===2)S.rings[7].over=1;S.n++;S.t=0;tone(SCALE[8+n],{len:.5,vol:.07});
