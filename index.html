@@ -115,7 +115,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,heed:0,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,heed:0,warmth:0,flash:9,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],lift:0,go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -678,7 +678,7 @@ function flame(h){ // ash, one ember, then three cut-paper tongues leaning with 
  if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
  if(up>0||!start){g.globalAlpha=start?up:1;g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}g.globalAlpha=1}
  if(up<1&&start){g.save();g.translate(0,-.01);g.globalAlpha=1;coal(.03*(1-up*.35),glow);g.restore()}
- if(S.glim>.01&&up<1)glimmer((1-up)*S.glim,clamp(.42+.5*S.again+(calm?0:.13*sin(t*1.9))+.24*ease(S.heed)));
+ if(S.glim>.01&&up<1)glimmer((1-up)*S.glim,clamp(.42+.5*S.again+(calm?0:.13*sin(t*1.9))+.24*ease(S.heed)+.4*sin(PI*clamp(S.flash/2))));
  if(up>.01)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=up*sc*1.5*s*(1-.24*bare)*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s*(.35+.65*up),l=(lean*s+.008*sin(t*4+o))*up;
   g.fillStyle=mix(c,'#fff6e8',S.white*.25);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w*1.7,-H*.12,-w*1.1,-H*.5,l-w*.12,-H);g.bezierCurveTo(l+w*.2,-H*.72,w*.75,-H*.68,w*.8+l*.3,-H*.42);g.bezierCurveTo(w*1.5,-H*.2,w*.7,0,0,0);g.fill()}
  g.restore();
@@ -879,9 +879,20 @@ function undate(dt){
 const SIT=40; // seconds with the last image before words say so, if the date has not gone by then
 function still(){if(S.told)return;S.told=true;reveal($('still'),S.ending==='held'?'Your fire is still burning.':'Something is still warm.',2500)}
 const REKINDLE=4; // seconds you hold it before it burns
+const WARM=8; // seconds the ember stays lit after you last moved
+function spark(){
+ S.flash=0;tone(SCALE[0],{len:3,vol:.07,type:'triangle',room:1.2});hiss(520,{len:1.6,vol:.06,q:.7,room:1});
+ const f=min(5,600/(R*S.zoom));if(!calm)for(let n=0;n<7;n++)S.bits.push({x:rnd(.02,-.02)*f,y:.01,vx:rnd(.05,-.05)*f,vy:rnd(-.05,-.15)*f,l:rnd(1.6,.8),c:'#e8702a',s:rnd(.003,.0014)*f})
+}
 function rekindle(dt){
- if(S.chart?.st!==3)return 0;
- S.sat+=dt;if(S.sat>SIT)still();if(S.ending!=='held')S.glim=clamp(S.glim+dt/3);
+ if(S.chart?.st!==3){ptr.moved=false;return 0}
+ S.sat+=dt;if(S.sat>SIT)still();
+ // the fire is out until a hand moves over the circle. then something in it sparks, and stays warm for as long as you are around
+ const over=ptr.kbd?ptr.space:ptr.moved&&hypot(ptr.wx,ptr.wy)<1.05;ptr.moved=false;S.flash+=dt;
+ if(S.ending!=='held'){
+  if(over||S.grip){if(S.warmth<=0&&S.glim<.3)spark();S.warmth=WARM}
+  else{S.warmth-=dt;if(!ptr.kbd&&!ptr.touch&&hypot(ptr.wx,ptr.wy)>1.05)S.warmth=min(S.warmth,1.5)}
+  S.glim=clamp(S.glim+(S.warmth>0?dt/.5:-dt/3))}
  S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<max(.13,(ptr.touch?34:20)/(R*S.zoom));
  S.heed=clamp(S.heed+(S.near||S.grip?dt/.9:-dt/1.4)); // it notices you slowly, and forgets you more slowly
  if(!ptr.down)S.grip=false;else if(ptr.kbd||(S.near&&ptr.hit))S.grip=true; // once you hold it, it stays held
@@ -964,7 +975,7 @@ function awake(){
 
 /* ---------- hands ---------- */
 let pressed=0;
-const move=e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false;ptr.touch=e.pointerType==='touch'};
+const move=e=>{if(e.type==='pointerdown'||e.clientX!==ptr.x||e.clientY!==ptr.y)ptr.moved=true;ptr.x=e.clientX;ptr.y=e.clientY;ptr.seen=true;ptr.kbd=false;ptr.touch=e.pointerType==='touch'};
 cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pressed=performance.now();wake();move(e);ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom);if(e.pointerType==='touch'){S.cur.x=ptr.wx;S.cur.y=ptr.wy}ptr.down=ptr.hit=ptr.fresh=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
