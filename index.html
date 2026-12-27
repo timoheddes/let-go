@@ -48,7 +48,6 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #record p{margin:0;font-size:15px}
 #record #rest{min-height:2.8em;text-wrap:balance} /* two lines, so nothing moves between the charts */
 #record header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:-12px}
-#record #flip{font-size:15px;border-color:transparent;padding:0 12px;margin-right:-12px;text-decoration:underline;text-underline-offset:3px;visibility:hidden}
 #chart{position:relative;flex:none}
 #rows span,#measure,#rest{transition:opacity .7s}#rows i{transform-origin:0 0}
 .sum #rows span,.sum #measure,.sum:not(.grow) #rest{opacity:0}.sum #rows i{transition:transform 1.7s cubic-bezier(.6,0,.2,1)}
@@ -67,7 +66,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <div id="words" aria-live="polite"><p id="date"></p><p id="verb"></p><p id="line"></p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
-<h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p><button id="flip"></button></header>
+<h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p></header>
 <div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by <span id="by">Timo</span>, at the end<span id="when"> of 2026</span></small></div>
 </section>
 <script>
@@ -839,7 +838,6 @@ function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
  el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
  $('measure').textContent='How long each age lasted';$('measure').setAttribute('aria-hidden',st>0);
- if(st===3||S.seen)reveal($('flip'),st>1?'Your nine ages':'What came next');else $('flip').style.visibility='hidden';
  if(st<2)reveal($('rest'),S.restText);
  if(st===0)bars.forEach(b=>b.style.transform='');
  if(st===1){const box=$('chart').getBoundingClientRect(),to=$('ours').getBoundingClientRect();bars.forEach((b,i)=>{const f=b.getBoundingClientRect();b.style.transform=`translate(${box.left+box.width*i/9-f.left}px,${to.top-f.top}px) scale(${box.width/9/f.width},${to.height/f.height})`})}
@@ -849,8 +847,7 @@ function grow(){
  const C=S.chart,n=2**(DOUBLINGS*clamp(C.t/GROW)**2.2),top=max(9,n),w=$('chart').clientWidth||1;
  $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
- if(C.t>=GROW){C.st=3;S.seen=true;reveal($('flip'),'Your nine ages');
-  reveal($('rest'),'Your bar is drawn one pixel wide, so you can still find it.')}
+ if(C.t>=GROW){C.st=3;reveal($('rest'),'Your bar is drawn one pixel wide, so you can still find it.')}
 }
 // the last thing handed over is the credit: as its bar grows past yours, one name is erased and another written
 const OVERTAKE=GROW*(Math.log2(9)/DOUBLINGS)**(1/2.2);
@@ -862,7 +859,7 @@ function sign(dt){
 // and when nobody has moved for a while, the date goes too: the year, a pause, then the rest. once it has begun it finishes
 const ALONE=20, UNDATED=[[0,' of 202'],[.26,' of 20'],[.52,' of 2'],[.78,' of '],[2.3,' o'],[2.62,'']];
 function undate(dt){
- if(!S.seen||S.by<2.2)return;S.unseen+=dt;const t=S.unseen-ALONE;if(t<0)return;
+ if(S.chart.st<3||S.by<2.2)return;S.unseen+=dt;const t=S.unseen-ALONE;if(t<0)return;
  const left=calm?'':UNDATED.filter(u=>t>=u[0]).pop()[1],e=$('when');
  if(e.dataset.left!==left){e.dataset.left=left;const gone=document.createElement('span');gone.style.visibility='hidden';gone.textContent=DATE.slice(left.length);e.replaceChildren(left,gone)} // it keeps its place, so nothing around it moves
  if(!left)S.finished=true;
@@ -871,8 +868,9 @@ const DATE=$('when').textContent;
 function stir(e){if(S.unseen<ALONE&&!(e.type==='pointermove'&&!e.movementX&&!e.movementY))S.unseen=0}
 for(const n of['pointermove','pointerdown','keydown','wheel'])addEventListener(n,stir,{passive:true});
 function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;sign(dt);undate(dt);
- if(C.st===0&&!S.seen&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
-function chartTap(){const C=S.chart;if(!C||S.t<1.5)return;if(C.st===0&&!S.seen)chart(calm?3:1);else if(C.st===2)C.t=GROW}
+ if(C.st===0&&C.t>10)chart(calm?3:1);else if(C.st===1&&C.t>2.1)chart(2);else if(C.st===2)grow()}
+// a tap moves on, but not at once: there is no way back to the nine ages, and you may still be tapping from before
+function chartTap(){const C=S.chart;if(!C)return;if(C.st===0&&C.t>4)chart(calm?3:1);else if(C.st===2)C.t=GROW}
 function record(){
  $('record').classList.toggle('modern',modern);$('record').classList.toggle('fireside',!modern); // its own lettering from the start: the page changes only after the last words have faded
  $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;
@@ -944,7 +942,6 @@ addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();awake()});
 $('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
 $('again').onclick=restart;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
-$('flip').onclick=()=>chart(S.chart.st>1?0:3);
 addEventListener('resize',size);
 
 S=fresh();size();grain();
