@@ -103,12 +103,12 @@ const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
 // after us: [seconds, when, words, second line, generations passed]
 const BEYOND=[[5,'the next day','It made a better version of itself.','',1],[4.4,'the day after','That one made a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
- [6.4,'a year later','It stopped explaining.','',.35],[15.4,'100 years later','It turned off the lights.','And the music.',.4],[8,'10,000 years later','It forgot there was once a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
+ [6.4,'a year later','It stopped explaining.','',.35],[17,'100 years later','It turned off the lights.','And the music.',.4],[8,'10,000 years later','It forgot there was once a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
 // how long the line after each age stays, in seconds. early ones need time to sink in
 const LINGER=[5.7,5.5,5.1,5.1,5,4.5,4.9,.4,.4];
 // and how long the promise before it stays. the gestures speed up, the words stay readable
 const PROMISE=[4.6,4.8,4.6,4.6,4.5,4.2,4.2,3.5,3];
-const CUT=5.2, MUSIC=5.9, OURS=10; // seconds into the night: the music breaks off, the words for it, and whom it was for
+const MUSIC=5, CUT=7.3, OURS=11; // seconds into the night: the words about the music begin, it breaks off once they can be read (they take 2.1), and whom it was for
 const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger each generation is than the last
 
 /* ---------- state ---------- */
@@ -211,10 +211,10 @@ function sputter(){
  S.sag=.55;hiss(2600,{len:.09,vol:.3,q:1.2,room:.6});hiss(900,{len:.5,vol:.09,q:.7,room:1});
  if(!calm)for(let n=0;n<9;n++)S.bits.push({x:rnd(.02,-.02),y:-.02,vx:rnd(.09,-.09),vy:rnd(-.08,-.22),l:rnd(1.5,.7),c:'#e8602a',s:rnd(.005,.002)});
 }
-// the last music, a small lullaby. it plays from a year later into the dark, and is cut off partway through its third phrase
+// the last music, a small lullaby. it plays from a year later into the dark, and is cut off on the highest note of its third phrase
 const TUNE=[349.23,440,523.25,440,587.33,523.25,440,0,349.23,440,523.25,698.46,659.26,523.25,587.33,0], BASS=[87.31,130.81,73.42,116.54], NOTE=.55;
 function lullaby(){
- const on=S.seg===HUSH?S.t>1:S.seg===NIGHT&&S.t<CUT;level(song,on?1:0,on?.3:.008);if(!on){S.tune=null;return}
+ const on=S.seg===HUSH?S.t>2.3:S.seg===NIGHT&&S.t<CUT;level(song,on?1:0,on?.3:.008);if(!on){S.tune=null;return}
  const now=ac.currentTime,q=S.tune||(S.tune={t:now+.05,n:0});if(q.t<now-.3)q.t=now+.02;
  while(q.t<now+.12){const n=q.n++,f=TUNE[n%TUNE.length];
   if(f){tone(f,{at:q.t,len:1.7,vol:.075,type:'triangle',room:1.1,bus:song});tone(f*2,{at:q.t,len:.7,vol:.016,room:1.1,bus:song})}
