@@ -114,7 +114,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 let S;
 const fresh=()=>({phase:'title',age:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
- bits:[],go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
+ bits:[],lift:0,go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
 let W,H,DPR,cx,cy,R, view={cx:0,cy:0,R:1};
 
@@ -363,15 +363,17 @@ const WORK=[
    tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'});hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4});
    if(!calm)for(let n=0;n<3;n++){const q=(k+.5)/60*TAU,[x,y]=P(q,rnd(EDGE[3]-.02,EDGE[2]+.01));S.bits.push({x,y,vx:cos(q)*rnd(.12,-.12),vy:sin(q)*rnd(.12,-.12),l:rnd(.55,.25),c:n?'#4a2b16':'#8d5d36',s:rnd(.006,.0025)})}}
  },
- dt=>{ // whatever you scribble becomes the text
+ dt=>{ // whatever you scribble becomes the text, one mark for each press
+  if(!ptr.down||ptr.fresh)S.lift=0;else if(S.lift)S.lift+=dt;S.sub=S.lift>.9?'Lift your hand.':'';
   if(ptr.down&&ptr.fresh&&S.stroke.length){const q=S.stroke[S.stroke.length-1];if(hypot(ptr.wx-q[0],ptr.wy-q[1])>.22)S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
   const s=S.stroke;
-  if(ptr.down){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
+  if(ptr.down&&!S.lift){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
    if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh)tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
   if(S.len>STROKE){const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
    const gl=s.map(p=>[(p[0]-x0)/k,(p[1]-y0)/k,p[2]]);S.glyphs.push(gl);
    const n=Math.ceil(gl.length/18);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
-   mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[[ptr.wx,ptr.wy,1]];S.len=0;
+   mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[];S.len=0;if(ptr.kbd)ptr.fresh=true;else S.lift=dt; // the space bar hand lifts by itself
+   
    tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})} // and is pressed in where it lands
   S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2.2));
  },
@@ -789,7 +791,7 @@ function disc(shrink){
  // you
  cv.style.cursor=S.phase==='record'?'default':'none'; // the last page has buttons to find
  if((ptr.seen||ptr.kbd)&&S.phase!=='record'&&S.phase!=='beyond'){const small=['silence','end','fade'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=S.phase==='silence'||S.phase==='fade'?S.hold<.4:S.age>4;
-  g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);if(ptr.down)g.fill();
+  g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);if(ptr.down&&!(S.lift&&S.age===3))g.fill();
   for(const[c,l,al]of lum?[['#fff',6.5,.85],['#2a1d18',2.5,1]]:[['#120a07',6,.5],['#fff',2.5,1]]){g.strokeStyle=c;g.lineWidth=l/z;g.globalAlpha=al;g.stroke()} // a light and a dark ring, so one of them always shows
   if(S.phase==='give'&&S.age<5&&ptr.down){g.globalAlpha=.7;g.beginPath();g.arc(S.cur.x,S.cur.y,(s+8+((S.clock*22)%26))/z,0,TAU);g.stroke()}g.globalAlpha=1}
  g.restore();
