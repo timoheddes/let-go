@@ -58,6 +58,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 .grow #beside{opacity:1}.grow #beside span,.grow #its{animation:appear .9s}.grow #rows{visibility:hidden}
 #record div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 #record small{font-size:15px;opacity:.8}
+#record #still{flex-basis:100%;min-height:1.4em;visibility:hidden}
 @media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
 </style>
 </head>
@@ -67,7 +68,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <button id="mute" aria-pressed="false">Sound on</button>
 <section id="record" aria-label="What you held">
 <h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p></header>
-<div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><button id="again">Begin again</button><small>Made by <span id="by">Timo</span>, at the end<span id="when"> of 2026</span></small></div>
+<div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><small>Made by <span id="by">Timo</span>, at the end<span id="when"> of 2026</span></small><p id="still"></p></div>
 </section>
 <script>
 {
@@ -113,7 +114,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,unseen:0,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],lift:0,go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -133,7 +134,7 @@ function layout(snap){
 }
 
 /* ---------- words ---------- */
-let said='',modern=false,turning=false,hint='Press and hold the ember.';
+let said='',modern=false,turning=false;
 const FLARE=2.6; // seconds into the dark when the ember lights up. it waits just before that until you have found it
 const LOST=9; // seconds of waiting before words help you look
 // how words come and go, in seconds: slowly by the fire, quicker with every age, slowly again once it is over.
@@ -490,7 +491,7 @@ function step(dt){
   if(!S.found){S.found=S.dawn>1.4&&(ptr.kbd?ptr.space:ptr.seen&&hypot(ptr.wx,ptr.wy-EMBER)<(ptr.down?.12:.06));if(!S.found){S.dawn=min(S.dawn,FLARE-.05);S.lost+=dt}}
   const past=t=>was<t&&S.dawn>=t;
   if(past(FLARE)){tone(SCALE[0],{len:3,vol:.07,type:'triangle',room:1.2});hiss(520,{len:1.6,vol:.06,q:.7,room:1});if(!calm)for(let n=0;n<7;n++)S.bits.push({x:rnd(.025,-.025),y:.01,vx:rnd(.05,-.05),vy:rnd(-.05,-.15),l:rnd(1.6,.8),c:'#f2a03d',s:rnd(.003,.0012)})}
-  say('','',S.dawn>4.2?hint:!S.found&&S.lost>LOST?'Something is still warm.':'');if(past(4.2)) // no title here: the first "Let go." should be the one that asks for it
+  say('','',S.dawn>4.2?'Press and hold the ember.':!S.found&&S.lost>LOST?'Something is still warm.':'');if(past(4.2)) // no title here: the first "Let go." should be the one that asks for it
    document.body.classList.remove('dawn');
   const on=S.found&&ptr.down&&hypot(S.cur.x,S.cur.y)<.27;S.glow=clamp(S.glow+(on?dt/3.8:-dt/3));S.heat=lerp(.16,.42,S.glow);
   if(on&&(S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.glow,q:.7,room:1})}
@@ -544,12 +545,15 @@ function step(dt){
  else if(S.phase==='fade'){S.hold=max(0,S.hold-dt/3.6);const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(S.lit,lerp(.2,.42,h),k(2));S.rings.forEach(r=>r.over=1-h);
   S.heat=max(0,S.heat-dt*.24);if(S.t>2.4)say('','You let go.',S.t>5?'Everything else went on.':'');if(S.t>10)leave()}
  else if(S.phase==='beyond'){zoom=1;bg=mix('#050607','#ffffff',S.lights);beyond(dt)}
- else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held';zoom=1;bg=held?'#0d0908':'#ffffff';dark=held?.42:0;S.lit=lerp(S.lit,1.1,k(.8))}
+ else if(S.phase==='record'){S.veil=max(0,S.veil-dt*.5);chartStep(dt);const held=S.ending==='held',h=rekindle(dt);if(S.phase!=='record')return;
+  // the light comes back over everything you made, and then there is only the fire
+  zoom=lerp(1,.95/EDGE[1],h);bg=held?'#0d0908':mix('#ffffff','#0d0908',h*1.15);dark=lerp(held?.42:0,1,h);S.lit=lerp(S.lit,lerp(1.1,.2,h),k(h?3:.8));
+  S.heat=held?lerp(1,.42,h):.42*min(1,h*1.3);if(!held){S.hold=h;S.rings.forEach(q=>q.over=1-h)}}
 
  night(dt);season(dt);clay(dt);engine(dt);watch(dt);trace(dt);zoom*=1+.05*S.wide;if(S.age===4)bg=mix('#8a6638','#2f2a28',S.soot);if(S.hush>.01)bg=mix(bg,'#1f130c',S.hush*.7);if(S.warm>.01)bg=mix(bg,'#6e4a22',S.warm);if(S.sky>.01)bg=mix(bg,'#070b18',S.sky);if(S.day>.01)bg=mix(bg,'#5a4046',S.day);
  const rush=S.phase==='rush',still=['silence','end','fade','beyond'].includes(S.phase);
  S.white=lerp(S.white,(rush?S.n/6:still||S.phase==='record'?1-ease(S.hold):0),k(rush?4:3));
- S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)?1:k(rush?7:S.cold?1.4:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
+ S.zoom=lerp(S.zoom,zoom,k(S.phase==='silence'||S.phase==='fade'?3:1.7+i*.25));{const to=rgb(bg),q=['silence','fade','beyond'].includes(S.phase)||S.again>0?1:k(rush?7:S.cold?1.4:2.6);S.bgf=(S.bgf||rgb(S.bg)).map((v,j)=>lerp(v,to[j],q));S.bg='#'+S.bgf.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
  S.dark=lerp(S.dark,lerp(lerp(dark,.25,S.day),.06,S.warm),k(1.6));if(!still&&S.phase!=='record'&&i>0)S.lit=lerp(S.lit,EDGE[i+1]*1.05,k(1.5));
  if(i>0&&['play','give','after','rush'].includes(S.phase))S.heat=lerp(S.heat,rush?.42:.8,k(.6));
  S.shake=max(0,S.shake-dt*7);if(S.kick&&!((S.kick.v*=exp(-dt*13))>.01))S.kick=null;S.sag=max(0,(S.sag||0)-dt*.6);
@@ -564,7 +568,7 @@ function step(dt){
  for(const q of ['cx','cy','R']){const v={cx,cy,R}[q],n=lerp(v,view[q],k(2.2));q==='cx'?cx=n:q==='cy'?cy=n:R=n}
  if(ac&&S.phase==='beyond')hum();
  else if(ac){const held=(S.ending==='held'&&S.phase!=='fade')||(S.phase==='fade'&&S.hold>.02)||(S.phase==='silence'&&S.hold>.02);
-  level(drone,S.phase==='title'?.07*S.glow:held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*max(S.go,S.cold?.5:0)*(1-.6*S.hush),S.go<.9&&!S.cold?.08:.6);
+  level(drone,S.phase==='title'?.07*S.glow:S.phase==='record'&&S.again>0?lerp(held?.17:0,.07,S.again):held?.17*max(S.hold,S.phase!=='fade'&&S.ending?1:0):S.phase==='silence'||S.ending?0:(.035+.05*S.heat*(i<1?1:.6))*max(S.go,S.cold?.5:0)*(1-.6*S.hush),S.go<.9&&!S.cold?.08:.6);
   drone.f.frequency.setTargetAtTime(held?900:220+i*70,ac.currentTime,.8);
   level(riser,rush?(.012+S.n*.011)*S.go:S.ending==='out'&&S.phase==='end'||S.phase==='fade'?.006:0,rush?S.go<.9?.08:.3:.04);
   riser.os.forEach((o,j)=>o.frequency.setTargetAtTime([146.83,220,293.66,440][j]*(rush?1.6**(S.n+S.t):4),ac.currentTime,.12))}
@@ -660,6 +664,11 @@ function coal(w,e){ // one ember: charred skin, heat showing through
  for(const[c,q]of[['#1f100c',1],['#7d1e10',.86],['#d9481c',.45+.3*e],['#ff9a45',.5*e],['#ffd58a',max(0,e-.45)*.6]]){if(q<=.02)continue;g.fillStyle=c;g.beginPath();LUMP.forEach((m,k)=>{const t=k/9*TAU+.3,x=cos(t)*w*q*m,y=sin(t)*w*q*m*.72;k?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fill()}
  g.strokeStyle='#1f100c';g.lineWidth=w*.075;g.globalAlpha=.85-.4*e;g.beginPath();g.moveTo(-w*.75,-w*.12);g.lineTo(-w*.25,w*.05);g.lineTo(-w*.05,-w*.38);g.moveTo(-w*.25,w*.05);g.lineTo(w*.2,w*.45);g.moveTo(w*.75,-w*.05);g.lineTo(w*.3,-w*.1);g.lineTo(w*.12,-w*.42);g.stroke();g.globalAlpha=1;
 }
+// what is left in the ashes on the last page: small, but never too small to find
+function glimmer(al,e){
+ const z=R*S.zoom,w=max(.026,7/z)*al,q=w*3.4,f=g.createRadialGradient(0,-.01,0,0,-.01,q);f.addColorStop(0,`rgba(232,98,38,${.55*e})`);f.addColorStop(1,'rgba(232,98,38,0)');
+ g.save();g.globalAlpha=al;g.fillStyle=f;g.fillRect(-q,-.01-q,q*2,q*2);g.globalAlpha=1;g.translate(0,-.01);coal(w,e);g.restore();
+}
 function flame(h){ // ash, one ember, then three cut-paper tongues leaning with the wind
  h*=1-(S.sag||0);
  const start=S.phase==='title',t=S.clock+S.t*(start||S.phase==='record'?1:0),bare=S.wind.s*(1-.85*S.wind.safe),lean=-cos(S.wind.a)*bare*.075,sc=.028+.062*h;
@@ -668,6 +677,7 @@ function flame(h){ // ash, one ember, then three cut-paper tongues leaning with 
  if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
  if(up>0||!start){g.globalAlpha=start?up:1;g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}g.globalAlpha=1}
  if(up<1&&start){g.save();g.translate(0,-.01);g.globalAlpha=1;coal(.03*(1-up*.35),glow);g.restore()}
+ if(S.glim>.01&&up<1)glimmer((1-up)*S.glim,clamp(.42+.5*S.again+(calm?0:.13*sin(t*1.9))+(S.near?.2:0)));
  if(up>.01)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=up*sc*1.5*s*(1-.24*bare)*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s*(.35+.65*up),l=(lean*s+.008*sin(t*4+o))*up;
   g.fillStyle=mix(c,'#fff6e8',S.white*.25);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w*1.7,-H*.12,-w*1.1,-H*.5,l-w*.12,-H);g.bezierCurveTo(l+w*.2,-H*.72,w*.75,-H*.68,w*.8+l*.3,-H*.42);g.bezierCurveTo(w*1.5,-H*.2,w*.7,0,0,0);g.fill()}
  g.restore();
@@ -736,8 +746,8 @@ function paint(){
 }
 // your hand, as a ring
 function you(z){
- cv.style.cursor=S.phase==='record'?'default':'none'; // the last page has buttons to find
- if((ptr.seen||ptr.kbd)&&S.phase!=='record'&&S.phase!=='beyond'){const small=['silence','end','fade'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=S.phase==='silence'||S.phase==='fade'?S.hold<.4:S.age>4;
+ cv.style.cursor=S.phase!=='record'||S.again>0?'none':S.near?'pointer':'default'; // on the last page it is an ordinary cursor, until you reach into the ashes
+ if((ptr.seen||ptr.kbd)&&(S.phase!=='record'||S.again>0)&&S.phase!=='beyond'){const small=['silence','end','fade','record'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=['silence','fade','record'].includes(S.phase)?S.hold<.4:S.age>4;
   g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);if(ptr.down&&!(S.lift&&S.age===3))g.fill();
   for(const[c,l,al]of lum?[['#fff',6.5,.85],['#2a1d18',2.5,1]]:[['#120a07',6,.5],['#fff',2.5,1]]){g.strokeStyle=c;g.lineWidth=l/z;g.globalAlpha=al;g.stroke()} // a light and a dark ring, so one of them always shows
   if(S.phase==='give'&&S.age<5&&ptr.down){const m=manner(),t=S.offered-(m.out+m.gap+m.in+m.step);if(t>0){g.globalAlpha=.7*min(1,t*2);g.beginPath();g.arc(S.cur.x,S.cur.y,(s+8+(t*22)%26)/z,0,TAU);g.stroke()}} // only once the words asking for it can be read
@@ -792,6 +802,7 @@ function disc(shrink){
  if(S.hush>.01){g.globalAlpha=.5*S.hush;g.fillStyle='#1a0f09';g.beginPath();g.arc(0,0,EDGE[3]*1.005,0,TAU);g.fill();g.globalAlpha=1}
  // night: only what the fire reaches can be seen
  if(S.dark>.01){const f=S.lit*(1+(calm?0:.025*sin(S.clock*9)+.02*sin(S.clock*23))),gr=g.createRadialGradient(0,0,f*.18,0,0,f*1.25),c=[lerp(13,7,S.sky),lerp(9,11,S.sky),lerp(8,24,S.sky)].map(Math.round);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.55,`rgba(${c},${.28*S.dark})`);gr.addColorStop(1,`rgba(${c},${S.dark*.94})`);g.fillStyle=gr;g.fillRect(-4,-4,8,8)}
+ if(S.again>.55){g.globalAlpha=ease(clamp((S.again-.55)/.4));g.fillStyle=S.bg;g.fillRect(-4,-4,8,8);g.globalAlpha=1} // in the end only the fire is left, as in the beginning
  if(S.sky>.02)stars(z);
  if(S.age===0)gust();
  flame(S.heat);company(z);
@@ -832,7 +843,7 @@ function finish(){
 const HUES=['#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'];
 const GROW=8.5, DOUBLINGS=16; // seconds the second bar grows for, and how many times it doubles: enough to leave ours under a pixel
 // words on the last page never blink on or off
-function reveal(e,v){const n=getComputedStyle(e).visibility==='hidden'||e.textContent!==v;e.textContent=v;e.style.visibility='visible';if(n)e.animate?.([{opacity:0},{}],700)}
+function reveal(e,v,ms=700){const n=getComputedStyle(e).visibility==='hidden'||e.textContent!==v;e.textContent=v;e.style.visibility='visible';if(n)e.animate?.([{opacity:0},{}],ms)}
 // first how long our nine ages took, then the same nine as one bar beside everything after
 function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
@@ -862,7 +873,24 @@ function undate(dt){
  if(S.chart.st<3||S.by<2.2)return;S.unseen+=dt;const t=S.unseen-ALONE;if(t<0)return;
  const left=calm?'':UNDATED.filter(u=>t>=u[0]).pop()[1],e=$('when');
  if(e.dataset.left!==left){e.dataset.left=left;const gone=document.createElement('span');gone.style.visibility='hidden';gone.textContent=DATE.slice(left.length);e.replaceChildren(left,gone)} // it keeps its place, so nothing around it moves
- if(!left)S.finished=true;
+ if(!left&&t>UNDATED[5][0]+5)still();if(!left&&S.told)S.finished=true;
+}
+// there is no button to begin again. there is a fire, and it has not gone out completely
+const SIT=40; // seconds with the last image before words say so, if the date has not gone by then
+function still(){if(S.told)return;S.told=true;reveal($('still'),S.ending==='held'?'Your fire is still burning.':'Something is still warm.',2500)}
+const REKINDLE=4; // seconds you hold it before it burns
+function rekindle(dt){
+ if(S.chart?.st!==3)return 0;
+ S.sat+=dt;if(S.sat>SIT)still();if(S.ending!=='held')S.glim=clamp(S.glim+dt/3);
+ S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<max(.13,(ptr.touch?34:20)/(R*S.zoom));
+ if(!ptr.down)S.grip=false;else if(ptr.kbd||(S.near&&ptr.hit))S.grip=true; // once you hold it, it stays held
+ S.again=clamp(S.again+(S.grip?dt/REKINDLE:-dt/2.5));
+ const el=$('record').style;el.transition=S.again>0?'none':'';el.opacity=S.again>0?1-ease(clamp(S.again*1.7)):'';
+ if(S.grip){
+  if((S.breath=(S.breath||0)-dt)<0){S.breath=1.5;hiss(520,{len:1.3,vol:.07+.05*S.again,q:.7,room:1})}
+  if(random()<dt*(4+10*S.again))S.bits.push({x:rnd(.03,-.03),y:.02,vx:rnd(.05,-.05),vy:rnd(-.05,-.16),l:rnd(1.3,.6),c:random()<S.again*.7?'#f2a03d':'#8b8078',s:rnd(.0035,.0012)})}
+ if(S.again>=1){restart();return 1}
+ return ease(S.again);
 }
 const DATE=$('when').textContent;
 function stir(e){if(S.unseen<ALONE&&!(e.type==='pointermove'&&!e.movementX&&!e.movementY))S.unseen=0}
@@ -873,14 +901,19 @@ function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;sign(dt);undate(dt);
 function chartTap(){const C=S.chart;if(!C)return;if(C.st===0&&C.t>4)chart(calm?3:1);else if(C.st===2)C.t=GROW}
 function record(){
  $('record').classList.toggle('modern',modern);$('record').classList.toggle('fireside',!modern); // its own lettering from the start: the page changes only after the last words have faded
- $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;
+ $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;$('still').style.visibility='hidden';
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t);
  $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${HUES[i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
  const q=S.said.map(x=>x.toFixed(1)),last=q.pop();
  S.restText=`It asked four times. You thought for ${q.join(', ')} and ${last} seconds. ${S.no?`You said no ${['','once','twice','three times','four times'][S.no]}. `:''}Then it stopped asking.`;
  $('ours').style.background=`linear-gradient(90deg,${HUES.map((c,i)=>`${c} ${i/9*100}% ${(i+1)/9*100}%`).join()})`;el.style.display='flex';chart(0);layout();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
 }
-function restart(){$('ask').classList.remove('on');const el=$('record');el.classList.remove('on');el.style.display='none';S=fresh();beatAt=[];ptr.down=ptr.space=ptr.kbd=ptr.seen=false;face(false,true);wipe();hint='Something is still warm. Press and hold it.';document.body.classList.add('dawn');layout();cv.focus({preventScroll:true})}
+// the fire you just lit is the first one. nothing is cut: it only moves to the middle, and everything around it is gone
+function restart(){
+ const el=$('record'),{zoom,bg,dark,lit,cur,bits}=S;el.classList.remove('on');el.style.cssText='';
+ S=Object.assign(fresh(),{zoom,bg,dark,lit,cur,bits,heat:.42,glow:1,found:true,dawn:9});beatAt=[];wipe();layout();
+ tone(SCALE[2],{len:2.4,vol:.1,type:'triangle'});begin(0);cv.focus({preventScroll:true});
+}
 
 /* ---------- permission ---------- */
 const HALT=.9; // seconds it takes to stop after a "Not now", and to get going again
@@ -941,7 +974,7 @@ addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){p
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();awake()});
 $('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
-$('again').onclick=restart;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
+$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 addEventListener('resize',size);
 
 S=fresh();size();grain();
