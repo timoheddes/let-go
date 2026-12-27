@@ -115,7 +115,7 @@ const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger e
 
 /* ---------- state ---------- */
 let S;
-const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
+const fresh=()=>({phase:'title',age:0,unseen:0,sat:0,told:false,again:0,glim:0,heed:0,found:false,lost:0,offered:0,sky:0,deep:0,day:0,called:0,ripe:0,warm:0,cold:false,grit:1,pale:0,ink:[],own:0,since:0,trace:1,alone:0,pen:null,wide:0,stare:0,left:false,blink:9,still:0,wheel:0,soot:0,creak:0,hush:0,dry:0,t:0,clock:0,p:0,zoom:3.6,heat:.16,glow:0,dawn:0,by:0,stones:0,lull:0,free:0,sit:[],said:[],no:0,asking:false,pause:0,hold:0,gone:0,white:0,dark:1,lit:.13,bg:'#0d0908',
  cur:{x:0,y:.12},rings:AGES.map((a,i)=>({rot:0,vel:0,marks:[],rough:.011*.6**i,seed:rnd(99),grain:Array.from({length:max(8,90-i*11)},()=>[rnd(TAU),rnd(1.3,.15),rnd(.96,.04),rnd(.13,.03),random()<.5]),over:0,time:0})),
  bits:[],lift:0,go:1,brake:0,pause:0,wind:{a:0,s:0,next:7,left:0,air:[],hand:0,safe:0,due:0,lane:0,turn:0},glyphs:[],lite:[],stroke:[],len:0,fly:[],turn:0,links:[],thin:0,copies:[],drawn:0,depth:0,seg:0,base:0,lights:1,veil:0,gens:[],kin:[],touch:[],lastA:null,idle:0,asked:false,lastT:0,ending:null,shake:0,smoke:[]});
 const ptr={x:0,y:0,down:false,seen:false,kbd:false,hit:false};
@@ -678,7 +678,7 @@ function flame(h){ // ash, one ember, then three cut-paper tongues leaning with 
  if(up<1){g.save();g.translate(0,-.008);ash(glow,1-up);g.restore()}
  if(up>0||!start){g.globalAlpha=start?up:1;g.fillStyle='#2a1711';for(const q of[.38,-.38]){g.save();g.rotate(q);g.fillRect(-.036,-.005,.072,.011);g.restore()}g.globalAlpha=1}
  if(up<1&&start){g.save();g.translate(0,-.01);g.globalAlpha=1;coal(.03*(1-up*.35),glow);g.restore()}
- if(S.glim>.01&&up<1)glimmer((1-up)*S.glim,clamp(.42+.5*S.again+(calm?0:.13*sin(t*1.9))+(S.near?.2:0)));
+ if(S.glim>.01&&up<1)glimmer((1-up)*S.glim,clamp(.42+.5*S.again+(calm?0:.13*sin(t*1.9))+.24*ease(S.heed)));
  if(up>.01)for(const[c,s,o]of[['#c9301c',1,0],['#ef7c22',.7,2],['#ffd36b',.4,4]]){const H=up*sc*1.5*s*(1-.24*bare)*(1+.12*sin(t*7+o)+.07*sin(t*13+o)),w=sc*.46*s*(.35+.65*up),l=(lean*s+.008*sin(t*4+o))*up;
   g.fillStyle=mix(c,'#fff6e8',S.white*.25);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w*1.7,-H*.12,-w*1.1,-H*.5,l-w*.12,-H);g.bezierCurveTo(l+w*.2,-H*.72,w*.75,-H*.68,w*.8+l*.3,-H*.42);g.bezierCurveTo(w*1.5,-H*.2,w*.7,0,0,0);g.fill()}
  g.restore();
@@ -883,6 +883,7 @@ function rekindle(dt){
  if(S.chart?.st!==3)return 0;
  S.sat+=dt;if(S.sat>SIT)still();if(S.ending!=='held')S.glim=clamp(S.glim+dt/3);
  S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<max(.13,(ptr.touch?34:20)/(R*S.zoom));
+ S.heed=clamp(S.heed+(S.near||S.grip?dt/.9:-dt/1.4)); // it notices you slowly, and forgets you more slowly
  if(!ptr.down)S.grip=false;else if(ptr.kbd||(S.near&&ptr.hit))S.grip=true; // once you hold it, it stays held
  S.again=clamp(S.again+(S.grip?dt/REKINDLE:-dt/2.5));
  const el=$('record').style;el.transition=S.again>0?'none':'';el.opacity=S.again>0?1-ease(clamp(S.again*1.7)):'';
