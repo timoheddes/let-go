@@ -50,13 +50,13 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #record header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:-12px}
 #record #flip{font-size:15px;border-color:transparent;padding:0 12px;margin-right:-12px;text-decoration:underline;text-underline-offset:3px;visibility:hidden}
 #chart{position:relative;flex:none}
-#rows span{transition:opacity .7s}#rows i{transform-origin:0 0}
-.sum #rows span{opacity:0}.sum #rows i{transition:transform 1.7s cubic-bezier(.6,0,.2,1)}
+#rows span,#measure,#rest{transition:opacity .7s}#rows i{transform-origin:0 0}
+.sum #rows span,.sum #measure,.sum:not(.grow) #rest{opacity:0}.sum #rows i{transition:transform 1.7s cubic-bezier(.6,0,.2,1)}
 #beside{position:absolute;inset:0;display:grid;grid-template-rows:auto 30px auto 30px;gap:4px;align-content:center;font-size:16px;opacity:0;pointer-events:none}
 #beside span:nth-of-type(2){margin-top:20px}
 #beside b{height:30px;width:100%;transform-origin:0 0}
 #its{background:currentColor}
-.grow #beside{opacity:1}.grow #rows{visibility:hidden}
+.grow #beside{opacity:1}.grow #beside span,.grow #its{animation:appear .9s}.grow #rows{visibility:hidden}
 #record div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 #record small{font-size:15px;opacity:.8}
 @media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
@@ -832,23 +832,25 @@ function finish(){
 /* ---------- the record ---------- */
 const HUES=['#e8702a','#b8452c','#dba43e','#b98a5e','#dc3a2b','#3f63e0','#7fb2e2','#e88aa0','#98a2ac'];
 const GROW=8.5, DOUBLINGS=16; // seconds the second bar grows for, and how many times it doubles: enough to leave ours under a pixel
+// words on the last page never blink on or off
+function reveal(e,v){const n=getComputedStyle(e).visibility==='hidden'||e.textContent!==v;e.textContent=v;e.style.visibility='visible';if(n)e.animate?.([{opacity:0},{}],700)}
 // first how long our nine ages took, then the same nine as one bar beside everything after
 function chart(st){
  const el=$('record'),C=S.chart={st,t:0},bars=[...$('rows').querySelectorAll('i')];
  el.classList.toggle('sum',st>0);el.classList.toggle('grow',st>1);
- $('measure').textContent=st>1?'':'How long each age lasted';
- $('flip').textContent=st>1?'Your nine ages':'What came next';$('flip').style.visibility=st===3||S.seen?'visible':'hidden';
- if(st<2){$('rest').textContent=S.restText;$('rest').style.visibility=''}
+ $('measure').textContent='How long each age lasted';$('measure').setAttribute('aria-hidden',st>0);
+ if(st===3||S.seen)reveal($('flip'),st>1?'Your nine ages':'What came next');else $('flip').style.visibility='hidden';
+ if(st<2)reveal($('rest'),S.restText);
  if(st===0)bars.forEach(b=>b.style.transform='');
  if(st===1){const box=$('chart').getBoundingClientRect(),to=$('ours').getBoundingClientRect();bars.forEach((b,i)=>{const f=b.getBoundingClientRect();b.style.transform=`translate(${box.left+box.width*i/9-f.left}px,${to.top-f.top}px) scale(${box.width/9/f.width},${to.height/f.height})`})}
- if(st>1){C.t=st===3?GROW:0;$('rest').style.visibility=st===2?'hidden':'';grow()}
+ if(st>1){C.t=st===3?GROW:0;if(st===2)$('rest').style.visibility='hidden';grow()}
 }
 function grow(){
  const C=S.chart,n=2**(DOUBLINGS*clamp(C.t/GROW)**2.2),top=max(9,n),w=$('chart').clientWidth||1;
  $('ours').style.transform=`scaleX(${max(1/w,9/top)})`;$('its').style.transform=`scaleX(${n/top})`;
  const d=floor(Math.log2(n));if(C.st===2&&d!==C.d){C.d=d;tone(SCALE[2+d%13]*(1+floor(d/13)*.5),{len:.16,vol:.035})}
- if(C.t>=GROW){C.st=3;S.seen=true;$('flip').textContent='Your nine ages';$('flip').style.visibility='visible';
-  $('rest').style.visibility='';$('rest').textContent='Your bar is drawn one pixel wide, so you can still find it.'}
+ if(C.t>=GROW){C.st=3;S.seen=true;reveal($('flip'),'Your nine ages');
+  reveal($('rest'),'Your bar is drawn one pixel wide, so you can still find it.')}
 }
 // the last thing handed over is the credit: as its bar grows past yours, one name is erased and another written
 const OVERTAKE=GROW*(Math.log2(9)/DOUBLINGS)**(1/2.2);
