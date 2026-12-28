@@ -457,10 +457,10 @@ function trace(dt){
  if(random()<dt*14)hiss(rnd(1500,1100),{len:.06,vol:.03,q:1,room:.3});
 }
 // the eyes notice when you look away: your pointer leaves the circle, your finger lifts, or your hand goes still. they blink, all at once,
-// open wide, and then look past the pointer, straight at you
+// open wide, and then look past the pointer, straight at you. on the first look they follow you anywhere: leaving the circle only counts once they have asked you to keep looking
 function watch(dt){
  const k=r=>1-exp(-dt*r);S.still=ptr.x===S.px&&ptr.y===S.py?S.still+dt:0;S.px=ptr.x;S.py=ptr.y;S.blink+=dt;
- const on=S.age===7&&(S.phase!=='play'||S.p>=1),left=on&&(!ptr.seen||(ptr.touch&&!ptr.down)||hypot(ptr.x-cx,ptr.y-cy)>R*.97||S.still>1.6);
+ const on=S.age===7&&(S.phase!=='play'||S.p>=1),left=on&&(!ptr.seen||(ptr.touch&&!ptr.down)||(S.phase!=='play'&&hypot(ptr.x-cx,ptr.y-cy)>R*.97)||S.still>1.6);
  if(left&&!S.left&&S.wide<.3){S.blink=0;tone(1174.66,{len:.5,vol:.045,room:.8});if(!skipping)navigator.vibrate?.(18)}
  S.left=left;S.wide=lerp(S.wide,left&&S.blink>.16?1:0,k(left?7:1.6));S.stare=lerp(S.stare,left&&S.blink>.7?1:0,k(left?5:3));
 }
