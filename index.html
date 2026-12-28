@@ -172,7 +172,12 @@ function say(date,verb,line,fast){
 function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.want='';put(e,'')}}
 
 /* ---------- sound ---------- */
-let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,beatAt=[];
+// recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
+const VARIANTS={stone:5,strike:4,soil:7}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+// how loud each recording plays, and where in 'gusts' each gust begins
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, GUST=2.5, STRIKE=.8, SOILS=.25, STONE=.45, GUSTS=[.1,2.6,5,11];
+const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
+let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
 function wake(){
  awake();
@@ -182,12 +187,32 @@ function wake(){
  const n=ac.sampleRate*2;noise=ac.createBuffer(1,n,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<n;i++)d[i]=rnd(1,-1);
  const ir=ac.createBuffer(2,ac.sampleRate*3.4,ac.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);for(let i=0;i<q.length;i++)q[i]=rnd(1,-1)*(1-i/q.length)**3}
  const rev=ac.createConvolver();rev.buffer=ir;wet=ac.createGain();wet.gain.value=.4;wet.connect(rev).connect(out);
- const pad=(fs,type,cut)=>{const v=ac.createGain(),f=ac.createBiquadFilter();v.gain.value=0;f.type='lowpass';f.frequency.value=cut;f.connect(v);v.connect(out);v.connect(wet);
-  const os=fs.map(q=>{const o=ac.createOscillator();o.type=type;o.frequency.value=q;o.detune.value=rnd(7,-7);o.connect(f);o.start();return o});return{v,f,os}};
+ const pad=(fs,type,cut)=>{const v=ac.createGain(),u=ac.createGain(),f=ac.createBiquadFilter();v.gain.value=0;f.type='lowpass';f.frequency.value=cut;f.connect(u).connect(v);v.connect(out);v.connect(wet);
+  const os=fs.map(q=>{const o=ac.createOscillator();o.type=type;o.frequency.value=q;o.detune.value=rnd(7,-7);o.connect(f);o.start();return o});return{v,u,f,os}};
  drone=pad([73.42,110,146.83,185,220,293.66],'sawtooth',260);
  riser=pad([146.83,220,293.66,440],'sine',9000);
  const own=ac.createConvolver();own.buffer=ir;song={v:ac.createGain(),wet:ac.createGain()};song.v.gain.value=0;song.wet.gain.value=.4;song.wet.connect(own).connect(song.v);song.v.connect(out); // its own echo, so that the echo can be cut off too
+ for(const[n,file]of coming)file.then(b=>b&&ac.decodeAudioData(b)).then(b=>{if(!b)return;clips[n]=b;if(n==='fire')burn();if(n==='drone')swell()}).catch(()=>{});
 }
+// a loop without a seam: the end of the recording is blended into its start
+function endless(b,fade){
+ const n=floor(fade*b.sampleRate),skip=floor(.08*b.sampleRate),len=b.length-2*skip-n,l=ac.createBuffer(b.numberOfChannels,len,b.sampleRate); // skip: compression leaves a little silence at both ends
+ for(let c=0;c<b.numberOfChannels;c++){const from=b.getChannelData(c),to=l.getChannelData(c);to.set(from.subarray(skip,skip+len));for(let i=0;i<n;i++){const k=i/n*PI/2;to[i]=to[i]*sin(k)+from[skip+len+i]*cos(k)}}
+ const s=ac.createBufferSource();s.buffer=l;s.loop=true;s.start(0,rnd(len/b.sampleRate));return s;
+}
+function burn(){fire={v:ac.createGain()};fire.v.gain.value=0;const r=ac.createGain();r.gain.value=.3;endless(clips.fire,1).connect(fire.v).connect(out);fire.v.connect(r).connect(wet);delete clips.fire}
+// her drone takes over from the generated one, which can be playing by then
+function swell(){const t=ac.currentTime,u=ac.createGain();u.gain.setValueAtTime(0,t);u.gain.linearRampToValueAtTime(DRONE,t+2);endless(clips.drone,4).connect(u).connect(drone.v);
+ drone.u.gain.setValueAtTime(1,t);drone.u.gain.linearRampToValueAtTime(0,t+2);drone.os.forEach(o=>o.stop(t+2.1));delete clips.drone}
+// play (part of) a recording. says whether it could, so a generated sound can stand in: clip(...)||hiss(...)
+function clip(n,{at=0,from=0,len=99,vol=1,rate=1,room=.3,rise=.003,fall=.03,cut=0}={}){
+ const b=clips[n];if(!ac||!b)return false;const t=at||ac.currentTime,s=ac.createBufferSource(),v=ac.createGain(),r=ac.createGain();len=min(len,(b.duration-from)/rate);vol*=soft;
+ s.buffer=b;s.playbackRate.value=rate;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vol,t+rise);v.gain.setValueAtTime(vol,t+max(rise,len-fall));v.gain.linearRampToValueAtTime(0,t+len);
+ if(cut){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;s.connect(f).connect(v)}else s.connect(v);
+ v.connect(out);r.gain.value=room;v.connect(r);r.connect(wet);s.start(t,from);s.stop(t+len+.02);return true;
+}
+// one of several recordings of the same thing, never the same one twice in a row and never exactly alike
+function take(n,o={}){let k=floor(rnd(VARIANTS[n]));if(k===lastTake[n])k=(k+1)%VARIANTS[n];lastTake[n]=k;return clip(n+'-'+(k+1),{...o,vol:(o.vol??1)*rnd(1.1,.85),rate:(o.rate??1)*rnd(1.05,.95)})}
 const level=(p,v,t=.6)=>ac&&p.v.gain.setTargetAtTime(v,ac.currentTime,t);
 function tone(f,{at=0,len=.5,vol=.1,type='sine',to=f,room=.7,bus}={}){
  if(!ac)return;vol*=soft;const t=(at||ac.currentTime),o=ac.createOscillator(),v=ac.createGain(),r=ac.createGain();
@@ -227,8 +252,10 @@ function lullaby(){
   if(n%4===0)tone(BASS[n/4%4],{at:q.t,len:2.6,vol:.1,type:'triangle',room:.6,bus:song});q.t+=NOTE}
 }
 function beats(){
- if(!ac||ac.state!=='running'||S.go<.5||S.phase==='beyond')return;const now=ac.currentTime,quiet=['title','silence','end','fade','record'].includes(S.phase);
- if(random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*(S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1),q:1.4});
+ if(!ac||ac.state!=='running')return;const near=S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1; // the fire: further away with every age
+ if(fire)level(fire,S.go<.5||S.phase==='beyond'?0:FIRE*(S.heat+.1)*min(1,S.heat*8)*near,S.go<.5||S.phase==='beyond'?.08:.4);
+ if(S.go<.5||S.phase==='beyond')return;const now=ac.currentTime,quiet=['title','silence','end','fade','record'].includes(S.phase);
+ if(!fire&&random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*near,q:1.4});
  if(quiet)return;
  AGES.forEach((_,i)=>{if(!S.rings[i].vel)return;const per=2.9*.67**i;
   let b=beatAt[i]||(beatAt[i]={t:now+.05,n:0});if(b.t<now-.3)b.t=now+.02+i*.07;
@@ -268,9 +295,9 @@ function night(dt){
  S.deep=play?sin(PI*clamp((S.p-.3)/.65)):lerp(S.deep,0,k(1));
  S.day=lerp(S.day,after?1:give&&S.t?.3:0,k(after?1.1:.8));
  const T=ac?ac.currentTime:0;
- if(play&&S.p>.52&&S.called<1){S.called=1;tone(330,{len:.22,vol:.05,room:1.8});tone(330,{at:T+.42,len:.9,vol:.05,to:300,room:1.8})} // something is out there
- if(play&&S.p>.7&&S.called<2){S.called=2;tone(262,{len:.22,vol:.022,room:2.4});tone(262,{at:T+.42,len:.9,vol:.022,to:240,room:2.4})} // and something answers
- if(after&&S.called<3&&S.t>.6){S.called=3;for(let n=0;n<9;n++)tone(rnd(2900,2200),{at:T+n*.13+floor(n/3)*.5,len:.09,vol:rnd(.016,.007),to:rnd(3600,2600),room:1.4})} // birds
+ if(play&&S.p>.52&&S.called<1){S.called=1;if(!clip('wolf',{vol:WOLF,len:3.9,fall:1.3,room:1.8})){tone(330,{len:.22,vol:.05,room:1.8});tone(330,{at:T+.42,len:.9,vol:.05,to:300,room:1.8})}} // something is out there
+ if(play&&S.p>.7&&S.called<2){S.called=2;if(!clip('wolf',{vol:WOLF*.3,rate:.89,fall:2.5,room:3,cut:900})){tone(262,{len:.22,vol:.022,room:2.4});tone(262,{at:T+.42,len:.9,vol:.022,to:240,room:2.4})}} // and something answers
+ if(after&&S.called<3&&S.t>.6){S.called=3;if(!clip('birds',{vol:BIRDS,len:7,rise:.6,fall:3,room:.8}))for(let n=0;n<9;n++)tone(rnd(2900,2200),{at:T+n*.13+floor(n/3)*.5,len:.09,vol:rnd(.016,.007),to:rnd(3600,2600),room:1.4})} // birds
 }
 // the third age is one season: bare earth, shoots behind the hand, and once you let go the field ripens by itself
 const SOIL='#6b4325';
@@ -278,7 +305,7 @@ function season(dt){
  const k=v=>1-exp(-dt*v),here=S.age===2,play=here&&S.phase==='play',was=S.ripe;
  S.ripe=S.age>2||(here&&S.phase==='after')?min(1,S.ripe+dt*.9):here&&S.phase==='give'&&!ptr.down?min(1,S.ripe+dt/3.2):S.ripe;if(S.age>2)S.ripe=1;
  S.warm=lerp(S.warm,play?.2+.45*S.p:here?1:0,k(play?1:.8));
- if(!was&&S.ripe>0){hiss(700,{len:3.4,vol:.1,q:.6,room:1.2});hiss(1500,{at:ac?ac.currentTime+.8:0,len:2.6,vol:.05,q:.6,room:1.2})} // wind through the crop
+ if(!was&&S.ripe>0){if(!clip('breeze',{len:4.2,vol:BREEZE,rise:1.2,fall:2.2,room:.6})){hiss(700,{len:3.4,vol:.1,q:.6,room:1.2});hiss(1500,{at:ac?ac.currentTime+.8:0,len:2.6,vol:.05,q:.6,room:1.2})}} // wind through the crop
 }
 // the fourth age is close and quiet: everything else steps back while you press marks into wet clay. let go and it hardens
 const WET='#b08158', CRACKS=[...Array(11)].map((_,k)=>({a:(k+random())/11*TAU,o:random()<.5,l:rnd(.6,.25),j:[rnd(1,-1),rnd(1,-1),rnd(1,-1)]}));
@@ -319,9 +346,11 @@ function strike(m){
  if(!calm){S.stop=done?.1:.055;S.kick={a:m.a,v:done?1:.65}}
  for(let k=done?5:3;k>0;k--)m.chips.push({x:rnd(.95,-.95),y:rnd(1.6,.62)*(random()<.5?-1:1),s:rnd(.2,.08),r:rnd(TAU),c:['#ecd7b4','#c49a6c','#8f7f70'][k%3],t:S.clock,d:rnd(.42,.22)});
  puff(cos(m.a)*mid(1),sin(m.a)*mid(1),'#ecd7b4',done?8:5);if(!skipping)navigator.vibrate?.(done?22:10);
- tone(done?120:96,{len:.16,vol:.3,to:46,room:.4});hiss(done?3300:1500,{len:done?.045:.07,vol:done?.6:.45,q:done?3:2.5,room:.9});
+ if(done?clip('strike-ring',{vol:STRIKE*1.15,rate:2**(n/44),room:.9,fall:.1}):take('strike',{vol:STRIKE,room:.6})){ // splinters landing: most of the first blows have their own in the recording
+  if(done)for(let k=0;k<3;k++)take('stone',{at:T+.17+k*rnd(.09,.05),vol:STONE*rnd(.4,.2),rate:rnd(2.4,1.9),room:.5})}
+ else{tone(done?120:96,{len:.16,vol:.3,to:46,room:.4});hiss(done?3300:1500,{len:done?.045:.07,vol:done?.6:.45,q:done?3:2.5,room:.9});
  if(done){const f=1318*2**(n/22);tone(f,{len:.5,vol:.045,type:'triangle',to:f*.985,room:1.3});tone(f*2.76,{len:.22,vol:.018,room:1.3})}
- for(let k=0;k<(done?4:2);k++)hiss(rnd(5200,3400),{at:T+.17+k*rnd(.09,.05),len:.018,vol:rnd(.12,.05),q:7,room:.6}); // splinters landing
+  for(let k=0;k<(done?4:2);k++)hiss(rnd(5200,3400),{at:T+.17+k*rnd(.09,.05),len:.018,vol:rnd(.12,.05),q:7,room:.6})} // splinters landing
 }
 // wind is seen from its own side: u runs towards where it comes from, o across. strands arrive in bunches
 function strand(u=rnd(.52,.42)){const w=S.wind;w.air.push({u,o:calm?rnd(.17,-.17):w.lane+rnd(.055,-.055),v:calm?.3:rnd(.85,.5)*(1+.5*S.p),len:rnd(.24,.09)*(1+.4*S.p),w:rnd(.0042,.0018),f:rnd(TAU),side:0,ash:!calm&&random()<.35?rnd(.0042,.0018):0})}
@@ -359,7 +388,7 @@ const WORK=[
  dt=>{ // keep the ember alive; shield it from the wind, with your hand on the side it comes from
   const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
   if(w.left>0){w.left-=dt;if(w.left<=0)w.next=rnd(4.4,3.2)}
-  else if((w.next-=dt)<=0&&S.p>.12&&S.p<.88){w.left=2.7;w.a=rnd(TAU);w.air=[];for(let n=calm?4:9;n--;)strand(rnd(.5,.2));hiss(480+120*S.p,{len:2.5,vol:.1+.12*S.p,q:.8,room:1})} // every gust is stronger than the last
+  else if((w.next-=dt)<=0&&S.p>.12&&S.p<.88){w.left=2.7;w.a=rnd(TAU);w.air=[];for(let n=calm?4:9;n--;)strand(rnd(.5,.2));clip('gusts',{from:GUSTS[w.gust=((w.gust??-1)+1)%GUSTS.length],len:2.8,vol:GUST*(.1+.12*S.p),rise:.5,fall:1,room:.5})||hiss(480+120*S.p,{len:2.5,vol:.1+.12*S.p,q:.8,room:1})} // every gust is stronger than the last
   const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
   w.hand=lerp(w.hand,near?1:0,1-exp(-dt*9));w.safe=lerp(w.safe,safe?1:0,1-exp(-dt*7));
   S.cover=max(0,S.cover-dt/3.2);S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),S.back&&S.t<4?.42:.16,1); // the fire you have just lit gives you a moment
@@ -379,7 +408,7 @@ const WORK=[
   r.done??=new Set();
   for(const k of [b,(b+1)%60])if(!r.done.has(k)){r.done.add(k);S.p=r.done.size/60;
    for(let j=0;j<3;j++)mark({a:(k+rnd(.9,.1))/60*TAU,r:lerp(EDGE[2]+.006,EDGE[3]-.045,(j+rnd(.7,.2))/3),g:0,h:rnd(.042,.026),l:rnd(1,-1)});
-   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'});hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4});
+   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'});if(ac&&clips['soil-1']){if(!(ac.currentTime-S.dug<.09)){S.dug=ac.currentTime;take('soil',{vol:SOILS,room:.25})}}else hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4}); // a fast hand would pile them up
    if(!calm)for(let n=0;n<3;n++){const q=(k+.5)/60*TAU,[x,y]=P(q,rnd(EDGE[3]-.02,EDGE[2]+.01));S.bits.push({x,y,vx:cos(q)*rnd(.12,-.12),vy:sin(q)*rnd(.12,-.12),l:rnd(.55,.25),c:n?'#4a2b16':'#8d5d36',s:rnd(.006,.0025)})}}
  },
  dt=>{ // whatever you scribble becomes the text, one mark for each press
@@ -513,7 +542,7 @@ function step(dt){
   S.offered+=dt;
   if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.lull+=dt;if(!ptr.down||S.free)S.free+=dt; // the stones come only once you let go: a second after the words, and a moment after your hand opens
    if(S.lull>2.2&&S.free>.4)S.stones+=dt;const n=down();
-   if(n>was&&n>0&&n<=STONES){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}
+   if(n>was&&n>0&&n<=STONES){if(!take('stone',{vol:STONE,room:.4})){tone(150+22*sin(n*2.3),{len:.1,vol:.16,to:90});hiss(1500+300*sin(n*1.7),{len:.03,vol:.13,q:2,room:.5})}}
    if(S.stones<.8+STONES*LAY)S.t=0;else say('','Let go.',AGES[0].give)} // the line waits for the last stone, and the time to read it starts there
   if(i===2)S.rings[2].marks.forEach(m=>m.g=min(max(m.g,.5+.5*S.ripe),m.g+dt));if(i===3)S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2));
   if(ptr.down&&i<5)S.t=min(S.t,1.1);if(S.t>PROMISE[i])give()}
@@ -605,7 +634,7 @@ function beyond(dt){
  if(S.seg===SHAPE&&S.t>13)S.veil=clamp((S.t-13)/1.8);
  if(S.t>=b[0]){S.base+=b[4];S.seg++;S.t=0;
   if(S.seg<=HUSH)tone(220*1.52**S.seg,{len:max(.12,1.6*.75**S.seg),vol:.09*.86**S.seg,type:'triangle'});
-  if(S.seg===NIGHT+1){hiss(300,{len:5,vol:.09,q:.7,room:1,rise:2});hiss(420,{at:ac?ac.currentTime+3.4:0,len:5,vol:.06,q:.7,room:1,rise:2})} // only wind
+  if(S.seg===NIGHT+1){if(!clip('breeze',{from:8,len:8.4,vol:BREEZE*.5,rise:2,fall:3.5,room:1,cut:700})){hiss(300,{len:5,vol:.09,q:.7,room:1,rise:2});hiss(420,{at:ac?ac.currentTime+3.4:0,len:5,vol:.06,q:.7,room:1,rise:2})}} // only wind
   if(S.seg===SHAPE)S.chime=0;
   if(S.seg===BEYOND.length){S.seg--;S.phase='record';S.t=0;S.depth=0;S.gens=[];S.zoom=1;S.hold=S.ending==='held'?1:0;S.heat=S.hold;S.lit=.42;S.white=1-S.hold;S.bgf=null;S.bg=S.hold?'#0d0908':'#ffffff';S.rings.forEach(r=>r.over=1-S.hold);
    face(!S.hold);say('','','');record()}}

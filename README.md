@@ -20,7 +20,11 @@ It takes a number from 1 to 9 or a name: `fire`, `blades`, `farming`, `writing`,
 
 ## How it is made
 
-Everything is in `index.html`: one canvas, plain JavaScript, and sound generated with Web Audio. The only thing loaded from outside is two Google Fonts, and the game falls back to system fonts offline.
+Everything is in `index.html`: one canvas, plain JavaScript, and sound with Web Audio. The recordings in `audio/` are by Eileen. Sounds that are not recorded yet are generated, and so is any recording that cannot be loaded, for example when you open the file directly instead of through a web server.
+
+The original recordings are large and not in the repository. `prepare-sounds.sh` trims and compresses them from `sounds/` into `audio/`.
+
+The only thing loaded from outside is two Google Fonts, and the game falls back to system fonts offline.
 
 If you want to change something, start here:
 
@@ -35,6 +39,7 @@ If you want to change something, start here:
 | The final chart and what it turns into | `chart`, `grow` |
 | How each ring is drawn | `DRAW` |
 | The sound of each age | `VOICE` |
+| How loud each recording plays | `DRONE`, `FIRE` and the rest of that line |
 
 Finished rings are kept as images instead of being redrawn every frame. Without that, the fastest section stutters.
 

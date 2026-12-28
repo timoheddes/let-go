@@ -1,0 +1,38 @@
+#!/bin/sh
+# Turns the original recordings in sounds/ (not in git, they are large) into the small files in audio/ that the game loads.
+# Run it again after changing a recording or a line below. Needs ffmpeg.
+set -e
+cd "$(dirname "$0")"; mkdir -p audio
+
+# short sounds: uncompressed, because compression adds a few milliseconds of silence in front and then they feel late
+# name, recording, start, length, fade out, louder by (dB), anything else
+hit(){ ffmpeg -nostdin -v error -y -ss "$3" -t "$4" -i "sounds/$2.wav" -ac 1 -ar 44100 -c:a pcm_s16le \
+ -af "highpass=f=45,volume=$6dB,${7:-anull},afade=t=in:d=0.003,afade=t=out:st=0$(echo "$4-$5"|bc):d=$5" -map_metadata -1 -fflags +bitexact "audio/$1.wav"; }
+hit stone-1 stone_on_ground_1 0.050 0.139 0.03 12
+hit stone-2 stone_on_ground_2 0.036 0.170 0.03 11
+hit stone-3 stone_on_ground_3 0    0.144 0.03 10.5
+hit stone-4 stone_on_ground_4 0.050 0.179 0.03 6.5
+hit stone-5 stone_on_ground_5 0.036 0.144 0.03 4.5
+hit strike-1 stone_strike_1 0.025 0.35 0.1 1
+hit strike-2 stone_strike_2 0.125 0.37 0.1 5.5 "asetnsamples=240,volume=-14dB:enable='gte(t,0.12)'" # the chip in it is as loud as the blow, and sounded like a second one
+hit strike-3 stone_strike_3 0.077 0.19 0.1 6
+hit strike-4 stone_strike_4 0.068 0.29 0.1 6
+hit strike-ring Stone_strike_gem 0.161 0.311 0.2 6.5
+hit soil-1 Ground_digging 0.300  0.24 0.07 18
+hit soil-2 Ground_digging 1.090 0.20 0.07 18
+hit soil-3 Ground_digging 1.945 0.18 0.07 18
+hit soil-4 Ground_digging 3.215 0.22 0.07 16
+hit soil-5 Ground_digging 3.605 0.21 0.07 16
+hit soil-6 Ground_digging 5.655 0.24 0.07 13
+hit soil-7 Ground_digging 8.465 0.18 0.07 18
+
+# long sounds: compressed. the game blends the loops (fire, drone) into themselves
+# name, recording, start, length, bits, clean-up
+long(){ ffmpeg -nostdin -v error -y -ss "$3" -t "$4" -i "sounds/$2.wav" -af "$6" -ar 44100 -c:a libmp3lame -b:a "$5" -map_metadata -1 -fflags +bitexact "audio/$1.mp3"; }
+long fire Fire_crackle 0.1 42 96k "volume=16dB,alimiter=limit=0.5:attack=1:release=40:level=0" &
+long drone Drone 0.2 75.7 64k "asetrate=47616,aresample=44100" & # 0.8% lower, so its D is the D of the game
+long gusts wind 0 16.7 96k "highpass=f=110,highpass=f=110" & # without the rumble of wind on the microphone
+long breeze wind2 10 20 96k "anull" &
+long wolf wolf 1.0 6.6 96k "highpass=f=120" &
+long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
+wait
