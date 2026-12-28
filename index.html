@@ -507,7 +507,8 @@ function step(dt){
    if(i===6)S.sub=!S.links.length?'Tap once.':''; // one is enough, it grows from there
    else if(taps)S.sub=S.held>.6?'Tap, don\u2019t hold.':i===5&&S.p<.4?'Tap, again and again.':'';
    if((i===0||taps)&&S.t>told())say(a.when,a.verb,S.sub);
-   if(S.p>=1&&(i<5||S.t>3.3||i>7)){S.phase='give';S.t=S.offered=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
+   if(S.p>=1&&(i<5||S.t>(i===7?6:3.3)||i>7)){ // the eyes get time to follow you around
+    S.phase='give';S.t=S.offered=0;say('',a.end||'Let go.',i?a.give:'');tone(SCALE[5],{len:2,vol:.05})}}}
  else if(S.phase==='give'){ // the first five wait for you to open your hand. the rest do not.
   S.offered+=dt;
   if(i===0){const down=()=>floor((S.stones-.4)/LAY)+1,was=down();S.lull+=dt;if(!ptr.down||S.free)S.free+=dt; // the stones come only once you let go: a second after the words, and a moment after your hand opens
