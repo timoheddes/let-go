@@ -59,7 +59,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #its{background:currentColor}
 .grow #beside{opacity:1}.grow #beside span,.grow #its{animation:appear .9s}.grow #rows{visibility:hidden}
 #record div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
-#record small{font-size:15px;opacity:.8}
+#record small{font-size:15px;transition:opacity 2.5s}#record.told small{opacity:var(--soft,.7)} /* steps back like the date, so the ember has the last word */
 #record #still{flex-basis:100%;min-height:1.4em;visibility:hidden}
 @media(max-width:760px){#record{gap:8px;justify-content:flex-start}#record header{margin-bottom:-6px}#record li{line-height:1.42;font-size:14px}}
 </style>
@@ -889,6 +889,7 @@ function sign(dt){
  const C=S.chart;if(S.by>0||C.st===3||(C.st===2&&C.t>=OVERTAKE))S.by+=dt;
  const k=S.by>0?floor(S.by/.15):-1,name=k<0?'Timo':calm?'Claude':k<4?'Timo'.slice(0,3-k):'Claude'.slice(0,max(0,k-6)),e=$('by');
  if(e.textContent!==name){e.textContent=name;tone(SCALE[k<4?6:9],{len:.12,vol:.03})}
+ $('record').classList.toggle('told',S.told&&S.by>3); // not before the new name has been read
 }
 // and when nobody has moved for a while, the date goes too: the year, a pause, then the rest. once it has begun it finishes
 const ALONE=20, UNDATED=[[0,' of 202'],[.26,' of 20'],[.52,' of 2'],[.78,' of '],[2.3,' o'],[2.62,'']];
@@ -938,7 +939,7 @@ function chartStep(dt){const C=S.chart;if(!C)return;C.t+=dt;sign(dt);undate(dt);
 function chartTap(){const C=S.chart;if(!C)return;if(C.st===0&&C.t>4)chart(calm?3:1);else if(C.st===2)C.t=GROW}
 function record(){
  $('record').classList.toggle('modern',modern);$('record').classList.toggle('fireside',!modern); // its own lettering from the start: the page changes only after the last words have faded
- $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;$('still').style.visibility='hidden';
+ $('by').textContent='Timo';$('when').textContent=DATE;delete $('when').dataset.left;$('record').classList.remove('told');$('still').style.visibility='hidden';
  const el=$('record'),t=S.rings.map(r=>r.time),mx=max(...t);
  $('rows').innerHTML=AGES.map((a,i)=>`<li><span>${a.name}</span><i style="width:${t[i]/mx*100}%;--c:${HUES[i]}"></i><span>${t[i].toFixed(1)}s</span></li>`).join('');
  const q=S.said.map(x=>x.toFixed(1)),last=q.pop();
