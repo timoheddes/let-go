@@ -107,7 +107,7 @@ const DARK=[1,.85,.42,.14,0,0,0,0,0];
 // after us: [seconds, when, words, second line, generations passed]
 const BEYOND=[[5,'the next day','It built a better version of itself.','',1],[4.4,'the day after','That one built a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
  [.5,'','','',1],[.36,'','','',1],[.26,'','','',1],[.19,'','','',1],[.14,'','','',1],[.1,'','','',1],
- [6.4,'a year later','It stopped explaining.','',.35],[18.6,'100 years later','It turned off the lights.','And the music.',.4],[8,'10,000 years later','It forgot there was once a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
+ [6.4,'a year later','It stopped explaining.','',.35],[18.6,'100 years later','It switched off the lights.','And the music.',.4],[8,'10,000 years later','It forgot there was once a fire.','',.45],[15,'400,000 years later','It still writes one of your marks.','It does not know why.',.35]];
 // how long the line after each age stays, in seconds. early ones need time to sink in
 const LINGER=[5.7,5.5,5.1,5.1,5,4.5,4.9,.4,.4];
 // and how long the promise before it stays. the gestures speed up, the words stay readable
@@ -894,8 +894,8 @@ function undate(dt){
  if(!left&&t>UNDATED[5][0]+5)still();if(!left&&S.told)S.finished=true;
 }
 // there is no button to begin again. there is a fire, and it has not gone out completely
-const SIT=40; // seconds with the last image before words say so, if the date has not gone by then
-function still(){if(S.told)return;S.told=true;reveal($('still'),S.ending==='held'?'Your fire is still burning.':'Something is still warm.',2500)}
+const SIT=40; // seconds with the last image before words say so, if no hand has woken the ember and the date has not gone by then
+function still(){if(S.told)return;S.told=true;reveal($('still'),S.ending==='held'?'Your fire is still burning.':'Somewhere, an ember still burns.',2500)}
 const HOMEWARD=2.6; // and then the seconds it takes to move back to the middle, alone in the dark
 const REKINDLE=4; // seconds you hold it before it burns
 const WARM=8; // seconds the ember stays lit after you last moved
@@ -912,7 +912,7 @@ function rekindle(dt){
  if(S.ending!=='held'){
   if(over||S.grip){if(S.warmth<=0&&S.glim<.3)spark();S.warmth=WARM}
   else{S.warmth-=dt;if(!ptr.kbd&&!ptr.touch&&hypot(ptr.wx,ptr.wy)>1.05)S.warmth=min(S.warmth,1.5)}
-  S.glim=clamp(S.glim+(S.warmth>0?dt/.5:-dt/3))}
+  S.glim=clamp(S.glim+(S.warmth>0?dt/.5:-dt/3));if(S.glim===1&&!S.grip)still()} // the words follow the spark
  S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<max(.13,(ptr.touch?34:20)/(R*S.zoom));
  S.heed=clamp(S.heed+(S.near||S.grip?dt/.9:-dt/1.4)); // it notices you slowly, and forgets you more slowly
  if(!ptr.down)S.grip=false;else if(ptr.kbd||(S.near&&ptr.hit))S.grip=true; // once you hold it, it stays held
