@@ -13,7 +13,7 @@ body{--ink:#f3e4cf;color:var(--ink);font:18px/1.4 "IM Fell DW Pica",Georgia,seri
 body.machine,#record.modern{font-family:"Inter Tight",system-ui,sans-serif}#record.fireside{font-family:"IM Fell DW Pica",Georgia,serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none;display:block}
 #words{position:fixed;left:16px;right:16px;bottom:0;height:174px;text-align:center;pointer-events:none}
-#words p{margin:0}#words #verb{margin:9px 0 10px}
+#words p{margin:0}#words #verb{margin:9px 0 4px} /* what to do and how belong together. the date stands apart */
 /* by the fire, words glow up like embers and leave like smoke. in the machine ages they only sharpen */
 #words p.gone{opacity:0;filter:blur(4px);transform:translateY(-7px);transition:opacity var(--out) ease-in,filter var(--out) ease-in,transform var(--out) ease-in}
 .machine #words p.gone{filter:none;transform:none}
@@ -23,9 +23,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:no
 @keyframes sharpen{0%{opacity:0;filter:blur(3px)}100%{filter:blur(0)}}
 @keyframes appear{0%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#words p.gone{filter:none;transform:none}#words span,.machine #words span{animation-name:appear}}
-#date{font-size:clamp(17px,5.6vw,22px);line-height:28px;opacity:.9;min-height:28px}.machine #date{font-size:clamp(16px,5.2vw,19px)}
+#date{font-size:clamp(16px,4.9vw,18px);line-height:28px;opacity:var(--soft,.7);min-height:28px}.machine #date{font-size:clamp(15px,4.3vw,16px)}
 #verb,#line{text-wrap:balance}
-#verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:58px}
+#verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:1.1em}
 #line{font-size:19px;min-height:27px}
 .machine #verb{font-weight:500;letter-spacing:-.02em}
 button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px}
@@ -849,6 +849,9 @@ function disc(shrink){
  you(z);
  g.restore();
 }
+// how far the date can step back and still be read: as faint as .68, or as strong as it takes for a contrast of 4.5
+const lightness=c=>c.reduce((n,v,k)=>n+[.2126,.7152,.0722][k]*((v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+function faint(ink,bg){let a=.68;for(;a<1;a+=.02){const p=lightness(ink.map((v,k)=>lerp(bg[k],v,a))),q=lightness(bg);if((max(p,q)+.05)/(min(p,q)+.05)>=4.5)break}return min(1,a).toFixed(2)}
 function finish(){
  if(S.warm>.01){const x=W*lerp(-.05,1.05,S.age===2?S.phase==='play'?S.p*.7:.7+.3*S.ripe:1),y=-H*.05,q=g.createRadialGradient(x,y,0,x,y,max(W,H)*.9);q.addColorStop(0,'rgba(255,196,96,.55)');q.addColorStop(.5,'rgba(220,140,60,.18)');q.addColorStop(1,'rgba(160,90,40,0)'); // the sun crosses while you sow
   g.globalAlpha=S.warm;g.globalCompositeOperation='screen';g.fillStyle=q;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1}
@@ -856,7 +859,7 @@ function finish(){
   g.globalAlpha=S.day;g.globalCompositeOperation='screen';g.fillStyle=q;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';g.globalAlpha=1}
  if(S.veil>0){g.globalAlpha=S.veil;g.fillStyle='#050607';g.fillRect(0,0,W,H);g.globalAlpha=1}
  g.globalAlpha=S.grit;g.fillStyle=paper;g.fillRect(0,0,W,H);g.globalAlpha=1;
- const[r,gg,b]=rgb(S.bg),dk=(r*.3+gg*.59+b*.11)>125,ink=dk?'#1b1715':'#f3e4cf';if(ink!==paint.ink||S.bg!==paint.bg){paint.ink=ink;paint.bg=S.bg;document.body.style.setProperty('--ink',ink);document.body.style.setProperty('--paper',S.bg);document.documentElement.style.background=document.body.style.background=S.bg}
+ const[r,gg,b]=rgb(S.bg),dk=(r*.3+gg*.59+b*.11)>125,ink=dk?'#1b1715':'#f3e4cf';if(ink!==paint.ink||S.bg!==paint.bg){paint.ink=ink;paint.bg=S.bg;document.body.style.setProperty('--ink',ink);document.body.style.setProperty('--soft',faint(rgb(ink),[r,gg,b]));document.body.style.setProperty('--paper',S.bg);document.documentElement.style.background=document.body.style.background=S.bg}
 }
 
 /* ---------- the record ---------- */
