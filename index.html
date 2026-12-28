@@ -28,7 +28,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:no
 #verb{font-size:clamp(38px,6vw,52px);line-height:1.1;min-height:58px}
 #line{font-size:19px;min-height:27px}
 .machine #verb{font-weight:500;letter-spacing:-.02em}
-button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;min-height:44px;padding:0 20px}
 button:hover{background:var(--ink);color:var(--paper,#0d0908)}
 button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #ask{position:absolute;inset:auto 0 0;display:none;justify-content:center;gap:12px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
@@ -40,7 +40,8 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 .turning #mute:not(:focus-visible){opacity:0;transition-duration:.25s}
 #record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
-#c,#record{cursor:none} /* you are the ring */
+#c,#record,#ask,button{cursor:none} /* you are the ring */
+#ring{position:fixed;left:0;top:0;border:2.5px solid;border-radius:50%;pointer-events:none;visibility:hidden}
 #record h2{font-weight:400;font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;text-wrap:balance}
 #record ol{list-style:none;margin:0;padding:0;font-size:15px}
 #record li{display:grid;grid-template-columns:84px minmax(0,1fr) 52px;gap:10px;align-items:center;line-height:1.65}
@@ -71,6 +72,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p></header>
 <div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><small>Made by <span id="by">Timo</span>, at the end<span id="when"> of 2026</span></small><p id="still"></p></div>
 </section>
+<div id="ring" aria-hidden="true"></div>
 <script>
 {
 const $=id=>document.getElementById(id), cv=$('c');
@@ -351,6 +353,8 @@ function gust(){
  g.restore();g.globalAlpha=1;
 }
 const REACH=.65, REPLY=1.15; // seconds until your line reaches the other side, and until the answer is back
+// then it is passed on, faster every time: [how long the hop takes, how far around, the note where it lands]
+const HOPS=[[.46,.68,1318.5],[.37,-.83,1480],[.29,.6,1760],[.22,-.74,2349.3]], PASS=REPLY+.12;
 const WORK=[
  dt=>{ // keep the ember alive; stand between it and the wind
   const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
@@ -411,7 +415,9 @@ const WORK=[
   if(ptr.hit){const a=atan2(ptr.wy,ptr.wx);if(L.length)add(a);else{add(a,{b:a+PI*.93,k:.35,v:1/REACH});tone(587,{len:.9,vol:.07,room:1.3})}}
   const f=L[0];if(f){const was=f.w||0;f.w=was+dt;const past=t=>was<t&&f.w>=t;
    if(past(REACH))tone(880,{len:.9,vol:.07,room:1.6});if(past(REPLY)){tone(880,{len:.6,vol:.05,room:1});tone(1174.66,{len:.8,vol:.05,room:1.3})}
-   if(f.w>REPLY+.15){S.grow=(S.grow||1)*exp(dt*3.2);while(L.length<min(150,S.grow*2))add(rnd(TAU))}}
+   let at=PASS,from=f.b;HOPS.forEach(([d,turn,note],n)=>{const b=from+turn*PI;if(past(at))add(from,{b,k:.3,v:1/d,hop:n+1,since:f.w-at,took:d});at+=d;from=b;if(past(at))tone(note,{len:.7,vol:.045,room:1.4})});
+   L.forEach(l=>{if(l.hop)l.since+=dt});
+   if(f.w>at+.05){S.grow=(S.grow||2.5)*exp(dt*3.2);while(L.length<min(150,S.grow*2))add(rnd(TAU))}}
   S.p=L.length/150;
  },
  dt=>{ // it only wants your eyes
@@ -422,7 +428,7 @@ const WORK=[
   if(!S.asked){if(ptr.hit&&!l.length)tone(880,{len:1,vol:.08});
    if(ptr.down){const q=l[l.length-1],d=q?hypot(ptr.wx-q[0],ptr.wy-q[1]):1;if(d>.006){if(q)S.own+=d;l.push([ptr.wx,ptr.wy]);if(random()<.4)hiss(rnd(1500,1100),{len:.07,vol:.035,q:1,room:.3})}S.since+=dt}
    // it waits for a real line. a tap, or a hand that only rests there, is not one yet
-   if(S.own>1.1||(S.own>.15&&(!ptr.down||S.since>3)))S.asked=true;else if(!ptr.down&&l.length){l.length=0;S.own=S.since=0}}
+   if(S.own>1.8||(S.own>.15&&(!ptr.down||S.since>5)))S.asked=true;else if(!ptr.down&&l.length){l.length=0;S.own=S.since=0}}
   if(!S.asked){if(S.t>told())say(AGES[8].when,'Ask.',S.t>told()+5&&!l.length?'Press and draw a line.':'Start a line.')}
   else{say(AGES[8].when,'Ask.',AGES[8].give);S.p+=dt/1.9;{const q=clamp((S.p-.6)/.4);copy(floor(230*(exp(q*4)-1)/(exp(4)-1)))}}
  }];
@@ -745,8 +751,16 @@ function paint(){
  finish();if(S.phase==='title'&&S.dawn<8)darkness();
 }
 // your hand, as a ring
+const girth=()=>max(8,17*.9**(['silence','end','fade','beyond','record'].includes(S.phase)?0:S.age))*(ptr.down?.8:1), paleRing=()=>['silence','fade','record'].includes(S.phase)?S.hold<.4:S.age>4;
+// buttons lie above the canvas, so over a button the same ring is drawn on top of it
+function onButton(){
+ const b=ptr.seen&&!ptr.touch&&!ptr.kbd&&document.elementFromPoint(ptr.x,ptr.y)?.closest('button'),e=$('ring').style;ptr.over=!!b;e.visibility=b?'visible':'hidden';if(!b)return;
+ const d=girth()*2+2.5,[line,edge]=paleRing()?['#2a1d18','rgba(255,255,255,.85)']:['#fff','rgba(18,10,7,.5)'];
+ e.width=e.height=d+'px';e.transform=`translate(${ptr.x-d/2}px,${ptr.y-d/2}px)`;e.borderColor=line;e.boxShadow=`0 0 0 2px ${edge},inset 0 0 0 2px ${edge}`;
+}
 function you(z){
- if((S.phase==='record'?S.again>0||(ptr.seen&&!ptr.kbd&&!ptr.touch):ptr.seen||ptr.kbd)&&S.phase!=='beyond'){const small=['silence','end','fade','record'].includes(S.phase)?0:S.age,s=max(8,17*.9**small)*(ptr.down?.8:1),lum=['silence','fade','record'].includes(S.phase)?S.hold<.4:S.age>4;
+ if(ptr.over&&hypot(S.cur.x-ptr.wx,S.cur.y-ptr.wy)*z<60)return; // it is on the button. unless something else has taken it
+ if((S.phase==='record'?S.again>0||(ptr.seen&&!ptr.kbd&&!ptr.touch):ptr.seen||ptr.kbd)&&S.phase!=='beyond'){const s=girth(),lum=paleRing();
   g.fillStyle=S.phase==='rush'?'#aab2ba':'#ffd9a0';g.beginPath();g.arc(S.cur.x,S.cur.y,s/z,0,TAU);if(ptr.down&&!(S.lift&&S.age===3))g.fill();
   for(const[c,l,al]of lum?[['#fff',6.5,.85],['#2a1d18',2.5,1]]:[['#120a07',6,.5],['#fff',2.5,1]]){g.strokeStyle=c;g.lineWidth=l/z;g.globalAlpha=al;g.stroke()} // a light and a dark ring, so one of them always shows
   if(S.phase==='give'&&S.age<5&&ptr.down){const m=manner(),t=S.offered-(m.out+m.gap+m.in+m.step);if(t>0){g.globalAlpha=.7*min(1,t*2);g.beginPath();g.arc(S.cur.x,S.cur.y,(s+8+(t*22)%26)/z,0,TAU);g.stroke()}} // only once the words asking for it can be read
@@ -777,7 +791,12 @@ function disc(shrink){
    bend=(l,t)=>{const[x,y]=P(l.a,m),[u,v]=P(l.b,m),qx=(x+u)/2*l.k,qy=(y+v)/2*l.k;return[(1-t)*(1-t)*x+2*t*(1-t)*qx+t*t*u,(1-t)*(1-t)*y+2*t*(1-t)*qy+t*t*v,lerp(x,qx,t),lerp(y,qy,t)]},
    dot=([x,y],r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
   if(S.age===6&&many<1){const al=g.globalAlpha;g.globalAlpha=.66*(1-many)*ease(clamp(S.links[0].w*4));g.fillStyle='#0d1a38';g.beginPath();g.arc(0,0,EDGE[6]*1.003,0,TAU);g.fill();g.globalAlpha=al} // the rest steps back, so there is only this one line
-  const web=()=>{S.links.forEach((l,n)=>{const p=P(l.a,m),e=bend(l,ease(l.t));if(!n)return;g.strokeStyle='#dcebfa';g.lineWidth=.0022;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);g.stroke();dot(p,.0055,'#fff');if(l.t===1)dot(e,.0055,'#fff')});
+  const web=()=>{S.links.forEach((l,n)=>{const p=P(l.a,m),e=bend(l,ease(l.t));if(!n||l.hop)return;g.strokeStyle='#dcebfa';g.lineWidth=.0022;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);g.stroke();dot(p,.0055,'#fff');if(l.t===1)dot(e,.0055,'#fff')});
+   // where it was passed on to, a little less yours each time
+   const own=g.globalAlpha;for(const l of S.links){if(!l.hop)continue;const p=P(l.a,m),e=bend(l,ease(l.t)),c=mix(yours,'#dcebfa',l.hop*.22),o=(l.since-l.took)/.6;if(S.age===6)g.globalAlpha=lerp(1,own,many);
+    g.strokeStyle=c;g.lineWidth=lerp(.0088-.0012*l.hop,.0022,many);g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);g.stroke();dot(p,lerp(.014,.0055,many),'#fff');dot(e,lerp(.013,.0055,many),l.t===1?'#fff':c);
+    if(S.age===6&&many<1&&o>0&&o<1){g.globalAlpha=(1-o)*.8;g.strokeStyle='#fff';g.lineWidth=.004;g.beginPath();g.arc(e[0],e[1],.016+.07*Math.sqrt(o),0,TAU);g.stroke()}}
+   g.globalAlpha=own;
    // yours, still easy to find
    const l=S.links[0],p=P(l.a,m),e=bend(l,ease(l.t)),al=g.globalAlpha;if(S.age===6)g.globalAlpha=lerp(1,al,many);g.strokeStyle=yours;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(e[2],e[3],e[0],e[1]);if(S.age===6&&many<1){const q=g.globalAlpha;g.globalAlpha=.28*(1-many);g.lineWidth=.03;g.stroke();g.globalAlpha=q}g.lineWidth=lerp(.0095,.0022,many);g.stroke();dot(p,lerp(.017,.0055,many),yours);dot(e,lerp(l.t===1?.017:.01,.0055,many),l.t===1?'#fff':yours);
    if(S.age===6&&many<1){const back=(l.w-REACH)/(REPLY-REACH);if(back>0&&back<1)dot(bend(l,1-ease(back)),.012,'#fff');
@@ -981,6 +1000,7 @@ cv.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pressed=performance
 cv.addEventListener('pointermove',e=>{if(e.isPrimary)move(e)});
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.isPrimary){ptr.down=false;wake();if(n==='pointerup'&&performance.now()-pressed<350)tap(e.clientX,e.clientY)}});
 $('record').addEventListener('pointermove',e=>{if(e.isPrimary&&!ptr.down)move(e)}); // the ring goes on behind the words
+for(const n of['ask','mute'])$(n).addEventListener('pointermove',e=>{if(e.isPrimary&&!ptr.down)move(e)});
 $('record').addEventListener('click',e=>{if(!e.target.closest('button'))chartTap()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();if(S.asking){if(!e.repeat)answer(true);return}if(!e.repeat)pressed=performance.now();wake();ptr.kbd=ptr.space=true});
@@ -1009,7 +1029,7 @@ skipTo(new URLSearchParams(location.search).get('age'));
 // so they skip a refresh between frames. always whole refreshes, or the motion turns uneven; screens up to 100 Hz draw every one
 const REST=9.5; // ms
 let last=performance.now();
-const frame=now=>{if(now-last<REST){requestAnimationFrame(frame);return}const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();const p=S.phase+!!S.finished;if(p!==stage){stage=p;awake()}requestAnimationFrame(frame)};
+const frame=now=>{if(now-last<REST){requestAnimationFrame(frame);return}const dt=min(.05,(now-last)/1000);last=now;advance(dt);onButton();paint();const p=S.phase+!!S.finished;if(p!==stage){stage=p;awake()}requestAnimationFrame(frame)};
 requestAnimationFrame(frame);
 }
 </script>
