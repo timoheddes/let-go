@@ -1007,8 +1007,11 @@ function skipTo(q){
  ptr.kbd=ptr.space=ptr.down=ptr.hit=false;S.idle=0;skipping=false;
 }
 skipTo(new URLSearchParams(location.search).get('age'));
+// fast screens refresh 120 times a second or more, twice what this needs, and drawing that often only makes them warm.
+// so they skip a refresh between frames. always whole refreshes, or the motion turns uneven; screens up to 100 Hz draw every one
+const REST=9.5; // ms
 let last=performance.now();
-const frame=now=>{const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();const p=S.phase+!!S.finished;if(p!==stage){stage=p;awake()}requestAnimationFrame(frame)};
+const frame=now=>{if(now-last<REST){requestAnimationFrame(frame);return}const dt=min(.05,(now-last)/1000);last=now;advance(dt);paint();const p=S.phase+!!S.finished;if(p!==stage){stage=p;awake()}requestAnimationFrame(frame)};
 requestAnimationFrame(frame);
 }
 </script>
