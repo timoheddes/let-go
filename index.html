@@ -356,14 +356,14 @@ const REACH=.65, REPLY=1.15; // seconds until your line reaches the other side, 
 // then it is passed on, from where the answer reached you, faster every time: [how long the hop takes, how far around, the note where it lands]
 const HOPS=[[.46,-.68,1318.5],[.37,.83,1480],[.29,-.6,1760],[.22,.74,2349.3]], PASS=REPLY+.12;
 const WORK=[
- dt=>{ // keep the ember alive; stand between it and the wind
+ dt=>{ // keep the ember alive; shield it from the wind, with your hand on the side it comes from
   const w=S.wind,d=hypot(S.cur.x,S.cur.y),near=ptr.down&&d<.27;
   if(w.left>0){w.left-=dt;if(w.left<=0)w.next=rnd(4.4,3.2)}
   else if((w.next-=dt)<=0&&S.p>.12&&S.p<.88){w.left=2.7;w.a=rnd(TAU);w.air=[];for(let n=calm?4:9;n--;)strand(rnd(.5,.2));hiss(480+120*S.p,{len:2.5,vol:.1+.12*S.p,q:.8,room:1})} // every gust is stronger than the last
   const safe=near&&(w.left<=0||(abs(wrap(atan2(S.cur.y,S.cur.x)-w.a))<1.05&&d>.03));
   w.hand=lerp(w.hand,near?1:0,1-exp(-dt*9));w.safe=lerp(w.safe,safe?1:0,1-exp(-dt*7));
   S.cover=max(0,S.cover-dt/3.2);S.heat=clamp(S.heat+dt*(safe?.4:near?-.12:-.3),S.back&&S.t<4?.42:.16,1); // the fire you have just lit gives you a moment
-  S.sub=w.left>0&&!safe?'Stand between it and the wind.':ptr.down&&!near?'Stay close to the fire.':S.idle>.8?'Press and hold.':'';
+  S.sub=w.left>0&&!safe?'Shield it from the wind.':ptr.down&&!near?'Stay close to the fire.':S.idle>.8?'Press and hold.':'';
   if(safe){S.p+=dt/20;S.lastSpark=(S.lastSpark||0)-dt;if(S.lastSpark<0){S.lastSpark=.3;const a=rnd(TAU),r=rnd(EDGE[1]-.012,EDGE[0]+.02);mark({a,r,s:rnd(.0065,.002),b:S.t})}}
   S.lit=lerp(S.lit,(.1+.2*S.p*S.heat+.05*S.heat)*(1-.38*S.deep),1-exp(-dt*3));
  },
