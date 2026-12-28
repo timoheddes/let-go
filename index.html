@@ -100,7 +100,7 @@ const AGES=[
 const LAST=[['today','It wants to write.',3,1.5,'Allow'],['an hour later','It wants to use your computer.',5,1.4,'Allow'],['a minute later','It wants to answer for you.',6,1.3,'Allow'],['a second later','It wants to build what it needs.',4,1.2,'Always allow'],
  ['overnight','It grew the food.',2,2.6],['this morning','It made the tools.',1,2.5],['just now','It decided for you.',0,2.6]];
 const Q=.78, EDGE=[.07]; for(let i=0,w=.21;i<16;i++,w*=Q)EDGE.push(EDGE[i]+w);
-const FOLLOW=[30,30,20,14,10,7,4.5,2.6,1.4], DARK=[1,.85,.42,.14,0,0,0,0,0];
+const DARK=[1,.85,.42,.14,0,0,0,0,0];
 
 // after us: [seconds, when, words, second line, generations passed]
 const BEYOND=[[5,'the next day','It built a better version of itself.','',1],[4.4,'the day after','That one built a better one.','',1],[2.2,'','And that one.','',1],[1.4,'','And that one.','',1],[.75,'','And that one.','',1],
@@ -297,7 +297,7 @@ function engine(dt){
  if(abs(S.wheel)<.001)S.wheel=0;
  const turned=S.wheel*dt,was=floor(S.turn/(TAU/8));r.rot+=turned;S.turn+=abs(turned);
  S.soot=lerp(S.soot,play?S.p*.8:here?1:0,k(here?1.2:2.5));
- if(motor&&play&&ptr.down){const[x,y]=[S.cur.x,S.cur.y],c=cos(turned),n=sin(turned);S.cur.x=x*c-y*n;S.cur.y=x*n+y*c} // your hand is taken along
+ if(motor&&play&&ptr.down){const[x,y]=[S.cur.x,S.cur.y],c=cos(turned*2.4),n=sin(turned*2.4);S.cur.x=x*c-y*n;S.cur.y=x*n+y*c} // your hand is taken along, up to an eighth of a turn
  const b=floor(S.turn/(TAU/8));if(here&&b!==was&&abs(S.wheel)>.3){const v=clamp(abs(S.wheel)/7);
   hiss(b%2?760:300,{len:.1,vol:.12+.2*v,q:2.6,room:.5});if(b%2)tone(74,{len:.12,vol:.12+.14*v,to:44,room:.3});if(motor&&!calm)S.shake=max(S.shake,.22+.2*v);
   for(let n=motor?2:b%2;n>0;n--)S.smoke.push({a:rnd(TAU),r:EDGE[5]+rnd(.03),l:rnd(1.25,.8)})}
@@ -474,14 +474,12 @@ function step(dt){
  S.go=S.cold?lerp(S.go,IDLE,k(1.3)):S.brake>0?1-ease(S.brake):lerp(S.go,1,k(4));
  S.t+=dt;if(!['title','record'].includes(S.phase))S.clock+=dt*S.go;if(S.cold)S.lastT-=dt*(1-S.go); // slowed down, but still counted
  S.grit=lerp(S.grit,modern?.35:1,k(1.5));S.pale=lerp(S.pale,S.cold?1:S.age===5&&S.phase==='play'?1-S.p:0,k(S.cold?1.5:3));
- // pointer into world space; each age it answers you a little later
+ // pointer into world space
  if(ptr.kbd){const s=show();ptr.wx=s.x;ptr.wy=s.y;const d=ptr.space&&s.d;if(d&&!ptr.down){ptr.hit=true;ptr.fresh=true}ptr.down=d}
  else{ptr.wx=(ptr.x-cx)/(R*S.zoom);ptr.wy=(ptr.y-cy)/(R*S.zoom)}
- let tx=ptr.wx,ty=ptr.wy,f=FOLLOW[i];
+ let tx=ptr.wx,ty=ptr.wy,f=30; // the ring stays with your hand in every age. when it trailed more and more, it felt like a slow computer
  if(S.phase==='rush'&&!S.asking&&!no){const q=S.clock*3;tx=cos(q)*.6*sin(q*.31);ty=sin(q)*.6*cos(q*.23);f=9}
  if(i===8&&S.asked&&S.ink.length&&['play','give','after'].includes(S.phase)){[tx,ty]=S.ink[S.ink.length-1];f=16} // it takes the pointer along
- else if(i===8&&S.phase==='play'&&ptr.down)f=30; // but while the line is yours, it is right under your hand
- if(S.asking||no||['silence','end','fade','beyond','record','title'].includes(S.phase))f=30;
  if(ptr.seen||ptr.kbd){S.cur.x+=(tx-S.cur.x)*k(f);S.cur.y+=(ty-S.cur.y)*k(f)}
  S.idle=ptr.down?0:S.idle+dt;
  let zoom=.95/EDGE[i+1],bg=AGES[i].bg,dark=DARK[i];
