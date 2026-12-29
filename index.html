@@ -38,6 +38,10 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 #yes{background:var(--ink);color:var(--paper);border-color:var(--ink)}#yes:hover{opacity:.82}
 #mute{position:fixed;top:12px;right:12px;border-color:transparent;font-size:16px;padding:0 12px;transition:opacity 1.8s}.dawn #mute:not(:focus-visible){opacity:0}
 .turning #mute:not(:focus-visible){opacity:0;transition-duration:.25s}
+#mute{display:flex;align-items:center;gap:8px}#mute svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:var(--soft,.7);transition:opacity 1.2s}
+#mute span{opacity:0;transition:opacity 1.2s}#mute.named span,#mute:focus-visible span,#mute.named svg,#mute:focus-visible svg{opacity:1}#mute.named span{transition-duration:.25s}
+#mute .off,#mute[data-off] .on{display:none}#mute[data-off] .off{display:inline}
+@media(hover:hover){#mute:hover span,#mute:hover svg{opacity:1;transition-duration:.25s}}@media(hover:none){#mute:hover{background:none;color:inherit}} /* a tap would leave it filled in */
 #record{position:fixed;padding:0 12px;margin:0 -12px;display:none;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:16px;opacity:0;transition:opacity 1.6s}
 #record.on{opacity:1}
 #c,#record,#ask,button{cursor:none} /* you are the ring */
@@ -67,7 +71,7 @@ button:focus-visible{outline:3px solid #e8502c;outline-offset:3px}
 <body class="dawn">
 <canvas id="c" tabindex="0" role="application" aria-label="Let go, an abstract game around a fire. Press and hold with a pointer, or hold the space bar."></canvas>
 <div id="words" aria-live="polite"><p id="date"></p><p id="verb"></p><p id="line"></p><div id="ask"><button id="no">Not now</button><button id="yes">Allow</button></div></div>
-<button id="mute" aria-pressed="false">Sound on</button>
+<button id="mute" class="named"><span>Sound on</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path class="on" d="M15.5 9.3a4 4 0 0 1 0 5.4M18.2 6.8a7.6 7.6 0 0 1 0 10.4"/><path class="off" d="M16 9.7l4.6 4.6M20.6 9.7L16 14.3"/></svg></button>
 <section id="record" aria-label="What you held">
 <h2 id="tally">Your hand began it.<br>The rest made itself.</h2><header><p id="measure"></p></header>
 <div id="chart"><ol id="rows"></ol><section id="beside"><span>Everything you did</span><b id="ours"></b><span>What it did next</span><b id="its"></b></section></div><p id="rest"></p><div><small>Made by <span id="by">Timo</span>, at the end<span id="when"> of 2026</span></small><p id="still"></p></div>
@@ -1055,7 +1059,9 @@ addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){ptr.space=false;if(ptr.kbd)ptr.down=false;if(performance.now()-pressed<350)tap(0,0)}});
 addEventListener('blur',()=>{ptr.down=ptr.space=false});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();awake()});
-$('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)};
+let named=4,read=0; // seconds the words stay beside the speaker, and how long they have been there. the first time they wait until the sound really plays
+$('mute').onclick=()=>{muted=!muted;wake();if(out)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.05);const e=$('mute');e.firstChild.textContent=muted?'Sound off':'Sound on';e.toggleAttribute('data-off',muted);e.classList.add('named');named=2.2;read=0};
+setInterval(()=>{if(!ac||ac.state!=='running'||document.body.classList.contains('dawn')||(read+=.2)<named)return;$('mute').classList.remove('named')},200);
 $('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
 addEventListener('resize',size);
 
