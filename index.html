@@ -243,6 +243,7 @@ function sputter(){
  if(!calm)for(let n=0;n<9;n++)S.bits.push({x:rnd(.02,-.02),y:-.02,vx:rnd(.09,-.09),vy:rnd(-.08,-.22),l:rnd(1.5,.7),c:'#e8602a',s:rnd(.005,.002)});
 }
 // the first beat you gave away, alone again. it slows as the fire burns low: six beats, then the one that does not come. your hand steadies it
+const CLASP=.75; // how far from the last fire you can hold it, in screen radii: wide enough to see it beside your finger
 const HEART=5.85; // seconds into the silence
 function heart(dt,hot,vol=1){
  S.vigor=lerp(S.vigor??1,hot?1:clamp(S.heat/.42),1-exp(-dt*2));S.pulse=(S.pulse??1)+dt/(1.5+3.5*(1-S.vigor)**1.2);
@@ -572,7 +573,7 @@ function step(dt){
   if(S.t>=len){S.rings[L[2]].over=1;if(n===2)S.rings[7].over=1;S.n++;S.t=0;tone(SCALE[8+n],{len:.5,vol:.07});
    if(S.n===LAST.length){S.rings[8].over=S.rings[0].over=1;S.phase='silence';S.heat=.42;S.gone=0;S.hold=0;say('','','',true);ptr.down=false}}}
  else if(S.phase==='silence'){
-  zoom=1;bg='#ffffff';const hot=ptr.down&&hypot(S.cur.x,S.cur.y)*S.zoom<.34;
+  zoom=1;bg='#ffffff';const hot=S.clasp=ptr.down&&(S.clasp||hypot(S.cur.x,S.cur.y)*S.zoom<CLASP); // once you hold it, it stays held
   S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));S.kept=hot?(S.kept||0)+dt:S.hold&&S.kept; // from the press that kept it until you open your hand
   if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>SPUTTER[0]){S.heat=max(0,S.heat-dt*.026);
    if(SPUTTER.some(a=>S.t>=a&&S.t-dt<a))sputter()}
@@ -583,7 +584,7 @@ function step(dt){
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
  else if(S.phase==='end'){const held=S.ending==='held';zoom=held?2.6:1;bg=held?'#0d0908':'#ffffff';dark=held?1:0;S.lit=.42;
   S.heat=lerp(S.heat,held?1:0,k(1));
-  if(held){S.hold=1;if(ptr.down)S.kept+=dt;heart(dt,true,lerp(1,.45,clamp(S.t/14)));if(S.t>1.4)say('','You kept the fire.',S.t>28?'You are not alone.':S.t>11?'You can stay as long as you like.':S.t>4.4?'No one asked you to.':'');
+  if(held){S.hold=1;if(ptr.down)S.kept+=dt;heart(dt,true,lerp(1,.45,clamp(S.t/14)));if(S.t>1.4)say('','You\u2019re keeping the fire.',S.t>28?'You are not alone.':S.t>11?'You can stay as long as you like.':S.t>4.4?'No one asked you to.':'');
    // everything we made sinks back into the dark, and others come to sit down
    const near=ease(clamp((S.t-13)/16));S.lit=lerp(.42,.27,near);zoom=lerp(2.6,3,near);
    if(S.t>24+S.sit.length*2.6&&S.sit.length<8){const n=S.sit.length;S.sit.push({a:[2.3,.7,3.4,-.3,1.5,4.3,5.3,-1.57][n],t:0});tone(SCALE[3+[0,2,1,4,3,5,2,6][n]],{len:3.2,vol:.05,type:'triangle',room:1.3})}
@@ -1019,7 +1020,7 @@ function beat(){const t=S.t,at=(...a)=>S.phase+S.seg+':'+a.filter(x=>t>x).length
 function tap(x,y){
  if(S.phase==='record'){chartTap();return}
  const b=beat();if(!b||S.skip||(S.phase==='end'&&S.ending==='held'))return;
- if(S.phase==='silence'&&(ptr.kbd||S.hold>.02||hypot(x-cx,y-cy)<R*.42))return; // pressing the fire is a choice, not a skip
+ if(S.phase==='silence'&&(ptr.kbd||S.hold>.02||hypot(x-cx,y-cy)<R*CLASP))return; // pressing the fire is a choice, not a skip
  if(S.phase==='beyond'&&S.seg<HUSH&&(S.seg>2||(S.seg===2&&S.t>.7))){S.seg=S.base=HUSH;S.t=0;return} // land in the grey instead of flashing faster
  if(performance.now()-S.beatAt<(b==='silence0:2'?2000:700))return; // a stray double tap must not decide the ending
  S.skip=b;
