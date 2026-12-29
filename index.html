@@ -583,7 +583,7 @@ function step(dt){
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
  else if(S.phase==='end'){const held=S.ending==='held';zoom=held?2.6:1;bg=held?'#0d0908':'#ffffff';dark=held?1:0;S.lit=.42;
   S.heat=lerp(S.heat,held?1:0,k(1));
-  if(held){S.hold=1;heart(dt,true,lerp(1,.45,clamp(S.t/14)));if(S.t>1.4)say('','You kept the fire.',S.t>32?'You are not alone.':S.t>21?'There is nothing you need to make.':S.t>11?'You can stay as long as you like.':S.t>4.4?'No one asked you to.':'');
+  if(held){S.hold=1;heart(dt,true,lerp(1,.45,clamp(S.t/14)));if(S.t>1.4)say('','You kept the fire.',S.t>28?'You are not alone.':S.t>11?'You can stay as long as you like.':S.t>4.4?'No one asked you to.':'');
    // everything we made sinks back into the dark, and others come to sit down
    const near=ease(clamp((S.t-13)/16));S.lit=lerp(.42,.27,near);zoom=lerp(2.6,3,near);
    if(S.t>24+S.sit.length*2.6&&S.sit.length<8){const n=S.sit.length;S.sit.push({a:[2.3,.7,3.4,-.3,1.5,4.3,5.3,-1.57][n],t:0});tone(SCALE[3+[0,2,1,4,3,5,2,6][n]],{len:3.2,vol:.05,type:'triangle',room:1.3})}
