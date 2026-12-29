@@ -288,7 +288,7 @@ function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU)
 
 const SHAPES=14, STROKE=.62; // how many shapes fill the clay, and how far the hand travels for each
 // the first age is one night: stars come out and wheel around the fire, the dark closes in, and while the stones hold the fire it gets light
-const STARS=[...Array(430)].map(()=>({a:rnd(TAU),r:Math.sqrt(rnd(7.5,1.05)),s:random()**3*2.1+1,b:rnd(1,.4)}));
+const STARS=[...Array(430)].map(()=>({a:rnd(TAU),u:random(),s:random()**3*2.1+1,b:rnd(1,.4)}));
 function night(dt){
  const k=v=>1-exp(-dt*v),first=S.age===0,play=first&&S.phase==='play',give=first&&S.phase==='give',after=first&&S.phase==='after';
  S.sky=lerp(S.sky,play?ease(clamp(S.p*3.5)):give&&!S.t?1:give?.45:0,k(.9));
@@ -332,10 +332,10 @@ function engine(dt){
   for(let n=motor?2:b%2;n>0;n--)S.smoke.push({a:rnd(TAU),r:EDGE[5]+rnd(.03),l:rnd(1.25,.8)})}
 }
 function stars(z){
- const turn=calm?0:S.clock*.028,trail=calm?0:.025*S.p;g.lineCap='round';
- for(const q of STARS){const a=q.a+turn,rad=q.r*EDGE[1],y=cy+sin(a)*rad*z;if(y>H||y<0)continue;
-  const v=S.sky*q.b*clamp((H-WORDS-y)/50);if(v<.03)continue;
-  g.strokeStyle=g.fillStyle=q.s>1.6?'#ffe9cf':'#d3def2';g.lineWidth=q.s*.7/z;if(trail>.004){g.globalAlpha=v*.3;g.beginPath();g.arc(0,0,rad,a-trail/q.r,a);g.stroke()}
+ const turn=calm?0:S.clock*.028,trail=calm?0:.025*S.p,far=max(7.5,(Math.hypot(max(cx,W-cx),max(cy,H-cy))/(R*.95)+.05)**2);g.lineCap='round'; // the sky reaches the farthest corner of any screen, also behind the words
+ for(const q of STARS){const a=q.a+turn,d=Math.sqrt(lerp(1.05,far,q.u)),rad=d*EDGE[1],y=cy+sin(a)*rad*z;if(y>H||y<0)continue;
+  const v=S.sky*q.b;if(v<.03)continue;
+  g.strokeStyle=g.fillStyle=q.s>1.6?'#ffe9cf':'#d3def2';g.lineWidth=q.s*.7/z;if(trail>.004){g.globalAlpha=v*.3;g.beginPath();g.arc(0,0,rad,a-trail/d,a);g.stroke()}
   g.globalAlpha=v;g.beginPath();g.arc(...P(a,rad),q.s*.62/z,0,TAU);g.fill()}
  g.globalAlpha=1;
 }
