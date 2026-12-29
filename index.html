@@ -237,10 +237,18 @@ const VOICE=[
  (t,n)=>tone(SCALE[10+(n*2)%4],{at:t,len:.1,vol:.016,type:'triangle'}),
  (t,n)=>tone(SCALE[9+(n*5)%7],{at:t,len:.07,vol:.018})];
 // once everything is taken care of, the fire is the only thing still moving. it interrupts, so this does not look like the end
-const SPUTTER=[5.4,6.3,10,13.5,16.5]; // seconds into the silence
+const SPUTTER=[5.4,6.7,10.7,13.4,16.7]; // seconds into the silence. they stay clear of the last heartbeats
 function sputter(){
  S.sag=.55;hiss(2600,{len:.09,vol:.3,q:1.2,room:.6});hiss(900,{len:.5,vol:.09,q:.7,room:1});
  if(!calm)for(let n=0;n<9;n++)S.bits.push({x:rnd(.02,-.02),y:-.02,vx:rnd(.09,-.09),vy:rnd(-.08,-.22),l:rnd(1.5,.7),c:'#e8602a',s:rnd(.005,.002)});
+}
+// the first beat you gave away, alone again. it slows as the fire burns low: six beats, then the one that does not come. your hand steadies it
+const HEART=5.85; // seconds into the silence
+function heart(dt,hot,vol=1){
+ S.vigor=lerp(S.vigor??1,hot?1:clamp(S.heat/.42),1-exp(-dt*2));S.pulse=(S.pulse??1)+dt/(1.5+3.5*(1-S.vigor)**1.2);
+ if(S.pulse<1)return;S.pulse%=1;if(S.skip||!ac)return;const v=vol*(.45+.55*S.vigor),t=ac.currentTime+.02,u=t+.26+.12*(1-S.vigor);
+ tone(62,{at:t,len:.5,vol:.32*v,to:40,room:1.1});tone(58,{at:u,len:.4,vol:.18*v,to:38,room:1.1});
+ tone(210,{at:t,len:.09,vol:.05*v,to:120,room:1.1});tone(190,{at:u,len:.08,vol:.028*v,to:110,room:1.1}); // a knock on top, for speakers too small for the rest
 }
 // the last music, a small lullaby. it plays from a year later into the dark, and fades away through its fourth phrase, so no pause of its own comes in between
 const TUNE=[349.23,440,523.25,440,587.33,523.25,440,0,349.23,440,523.25,698.46,659.26,523.25,587.33,0], BASS=[87.31,130.81,73.42,116.54], NOTE=.55;
@@ -568,13 +576,14 @@ function step(dt){
   S.hold=clamp(S.hold+(hot?dt/7.5:-dt/5));
   if(hot){S.heat=min(1,S.heat+dt*.13)}else if(S.t>SPUTTER[0]){S.heat=max(0,S.heat-dt*.026);
    if(SPUTTER.some(a=>S.t>=a&&S.t-dt<a))sputter()}
+  if(S.t>HEART||S.hold>.05||S.pulse!=null)heart(dt,hot);
   if(S.hold>.04)say('','','');else if(S.t>3)say('','Everything is taken care of.',S.t>6.8?'The fire is burning low.':'');
   const h=ease(S.hold);zoom=lerp(1,2.6,h);bg=mix('#ffffff','#0d0908',h*1.15);dark=h;S.lit=lerp(.2,.42,h);S.rings.forEach(r=>r.over=1-h);
   if(S.hold>=1){S.phase='end';S.ending='held';S.t=0;face(false)}
   else if(S.heat<=0){S.phase='end';S.ending='out';S.t=0}}
  else if(S.phase==='end'){const held=S.ending==='held';zoom=held?2.6:1;bg=held?'#0d0908':'#ffffff';dark=held?1:0;S.lit=.42;
   S.heat=lerp(S.heat,held?1:0,k(1));
-  if(held){S.hold=1;if(S.t>1.4)say('','No one asked you to.',S.t>32?'You are not the only one here.':S.t>20?'There is nothing you need to make.':S.t>8?'You can stay as long as you like.':'');
+  if(held){S.hold=1;heart(dt,true,lerp(1,.45,clamp(S.t/14)));if(S.t>1.4)say('','No one asked you to.',S.t>32?'You are not the only one here.':S.t>20?'There is nothing you need to make.':S.t>8?'You can stay as long as you like.':'');
    // everything we made sinks back into the dark, and others come to sit down
    const near=ease(clamp((S.t-13)/16));S.lit=lerp(.42,.27,near);zoom=lerp(2.6,3,near);
    if(S.t>24+S.sit.length*2.6&&S.sit.length<8){const n=S.sit.length;S.sit.push({a:[2.3,.7,3.4,-.3,1.5,4.3,5.3,-1.57][n],t:0});tone(SCALE[3+[0,2,1,4,3,5,2,6][n]],{len:3.2,vol:.05,type:'triangle',room:1.3})}
