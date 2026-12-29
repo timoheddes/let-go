@@ -25,6 +25,9 @@ hit soil-4 Ground_digging 3.215 0.22 0.07 16
 hit soil-5 Ground_digging 3.605 0.21 0.07 16
 hit soil-6 Ground_digging 5.655 0.24 0.07 13
 hit soil-7 Ground_digging 8.465 0.18 0.07 18
+# both a little lower, so that they ring at the same D as the game (the second was a semitone higher)
+hit seed-1 Seed_sow_1 0.010 0.15 0.08 15 "asetrate=47315,aresample=44100" # a second, softer tick follows at 0.25, left out
+hit seed-2 Seed_sow_2 0.007 0.15 0.08 16 "asetrate=44743,aresample=44100"
 
 # long sounds: compressed. the game blends the loops (fire, drone) into themselves
 # name, recording, start, length, bits, clean-up

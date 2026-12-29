@@ -173,9 +173,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, GUST=2.5, STRIKE=.8, SOILS=.25, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, GUST=2.5, STRIKE=.8, SOILS=.25, SEED=.3, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -403,12 +403,15 @@ const WORK=[
   m.hit++;S.p=S.rings[1].marks.reduce((n,m)=>n+m.hit,0)/22;strike(m);
  },
  dt=>{ // walk the furrow
-  const r=S.rings[2];r.marks.forEach(m=>m.g=min(.5,m.g+dt*.32));if(!ptr.down)return; // shoots only. the rest happens without you
-  const d=hypot(S.cur.x,S.cur.y);if(d<EDGE[1])return;const a=atan2(S.cur.y,S.cur.x),b=floor(((a+TAU)%TAU)/TAU*60);
+  const r=S.rings[2];r.marks.forEach(m=>m.g=min(.5,m.g+dt*.32)); // shoots only. the rest happens without you
+  const d=hypot(S.cur.x,S.cur.y);if(!ptr.down||d<EDGE[1]){r.at=null;return}const a=atan2(S.cur.y,S.cur.x),b=floor(((a+TAU)%TAU)/TAU*60),turn=wrap(a-(r.at??a));r.at=a;if(abs(turn)>.001)r.way=turn>0?1:-1;
   r.done??=new Set();
   for(const k of [b,(b+1)%60])if(!r.done.has(k)){r.done.add(k);S.p=r.done.size/60;
    for(let j=0;j<3;j++)mark({a:(k+rnd(.9,.1))/60*TAU,r:lerp(EDGE[2]+.006,EDGE[3]-.045,(j+rnd(.7,.2))/3),g:0,h:rnd(.042,.026),l:rnd(1,-1)});
-   tone(SCALE[3+k%5]*2,{len:.35,vol:.05,type:'triangle'});if(ac&&clips['soil-1']){if(!(ac.currentTime-S.dug<.09)){S.dug=ac.currentTime;take('soil',{vol:SOILS,room:.25})}}else hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4}); // a fast hand would pile them up
+   if(ac&&!(ac.currentTime-S.dug<.09)){S.dug=ac.currentTime; // a fast hand would pile them up
+    const w=r.way??1,n=r.note=((r.note??(w>0?3:0))+w+4)%4;if(n===(w>0?0:3))r.other=!r.other; // four notes, up one way round and down the other. each run of four keeps to one recording, or the climb gets blurred
+    clip(r.other?'seed-1':'seed-2',{vol:SEED*rnd(1.08,.92),rate:SCALE[2+n]/SCALE[2]*rnd(1.008,.992),room:.6})||tone(SCALE[2+n]*2,{len:.35,vol:.05,type:'triangle'});
+    take('soil',{vol:SOILS,room:.25})||hiss(rnd(460,280),{len:.16,vol:.16,q:1.1,room:.4})}
    if(!calm)for(let n=0;n<3;n++){const q=(k+.5)/60*TAU,[x,y]=P(q,rnd(EDGE[3]-.02,EDGE[2]+.01));S.bits.push({x,y,vx:cos(q)*rnd(.12,-.12),vy:sin(q)*rnd(.12,-.12),l:rnd(.55,.25),c:n?'#4a2b16':'#8d5d36',s:rnd(.006,.0025)})}}
  },
  dt=>{ // whatever you scribble becomes the text, one mark for each press
