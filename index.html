@@ -961,7 +961,7 @@ function rekindle(dt){
   if(over||S.grip){if(S.warmth<=0&&S.glim<.3)spark();S.warmth=WARM}
   else{S.warmth-=dt;if(!ptr.kbd&&!ptr.touch&&hypot(ptr.wx,ptr.wy)>1.05)S.warmth=min(S.warmth,1.5)}
   S.glim=clamp(S.glim+(S.warmth>0?dt/.5:-dt/3));if(S.glim===1&&!S.grip)still()} // the words follow the spark
- S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<max(.13,(ptr.touch?34:20)/(R*S.zoom));
+ S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<(ptr.touch?1.05:CLASP); // the whole circle for a finger, which would cover the fire
  S.heed=clamp(S.heed+(S.near||S.grip?dt/.9:-dt/1.4)); // it notices you slowly, and forgets you more slowly
  if(!ptr.down)S.grip=false;else if(ptr.kbd||(S.near&&ptr.hit))S.grip=true; // once you hold it, it stays held
  S.again=clamp(S.again+(S.grip?dt/REKINDLE:-dt/2.5));
