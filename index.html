@@ -179,7 +179,7 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
 const VARIANTS={stone:5,strike:4,soil:7,seed:2}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.6, RAIN=.45, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.25, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -356,10 +356,10 @@ function night(dt){
 }
 // the third age is one season: bare earth, shoots behind the hand, and once you let go the field ripens by itself
 const SOIL='#6b4325', BEATS=8, BEAT=.6; // it grows to the beats of its sound, a small push after each
-// one by one, so that they can rise out of the ground: the first is soft and dull, and from the fifth on they are themselves
+// one by one, so that they can rise out of the ground: the first is soft and dull, and from the sixth on they are themselves
 function sprout(){
  if(!ac||!clips.sprout)return false;
- for(let k=0;k<BEATS;k++){const up=min(1,k/4);clip('sprout',{at:ac.currentTime+.02+k*BEAT,from:k*BEAT,len:BEAT,vol:SPROUT*lerp(.35,1,up),rise:lerp(.05,.004,up),fall:.06,cut:up<1?lerp(350,1800,up):0,room:lerp(.9,.5,up)})}
+ for(let k=0;k<BEATS;k++){const up=min(1,k/5);clip('sprout',{at:ac.currentTime+.02+k*BEAT,from:k*BEAT,len:BEAT,vol:SPROUT*lerp(.25,1,up),rise:lerp(.05,.004,up),fall:.06,cut:up<1?lerp(350,1800,up):0,room:lerp(.9,.5,up)})}
  return true;
 }
 function season(dt){
@@ -569,7 +569,7 @@ function watch(dt){
 function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
- puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);if(i!==2||!clip('settle',{vol:SETTLE,room:.6})){tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08})}
+ puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);if(i!==2||!clip('settle',{vol:SETTLE,rise:.03,room:.6})){tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08})}
  S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after);
 }
 
