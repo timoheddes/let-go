@@ -280,6 +280,7 @@ function beats(){
 setInterval(beats,55);
 
 /* ---------- what each age asks ---------- */
+const BEND=/click=pitch/.test(location.search); // only to compare: the click itself climbs, without the notes
 const mid=i=>(EDGE[i]+EDGE[i+1])/2;
 // a line of looping handwriting on the bare clay, where there is room for it: beside the circle, or below it on a phone.
 // T: seconds a line takes, end: the part of that spent writing. the rest is a lifted hand
@@ -524,8 +525,9 @@ const WORK=[
  ()=>{ // one switch, then two, then four
   if(!ptr.hit)return;S.cold=false;const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;r.flash=S.t;
   for(let k=2**n-1;k<2**(n+1)-1&&k<255;k++){const s=floor(k/3);mark({c:(s%2?-1:1)*Math.ceil(s/2),row:k%3,b:S.t+(k-2**n)*.0016})}
-  S.p=(n+1)/8;const T=ac?ac.currentTime:0; // a tap on a key, clearest the first time, in the silence. eight of them climb from D to the next D, in minor
-  if(!clip('key',{vol:KEY*(n?.7:1),rate:2**([0,2,3,5,7,8,10,12][min(7,n)]/12),room:n?.4:1.2})){hiss(4600,{len:.014,vol:n?.35:.5,q:.9,room:n?.2:1.1});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4});if(n)tone(SCALE[7+n%7],{len:.13,vol:.06,type:'square'})}
+  S.p=(n+1)/8;const T=ac?ac.currentTime:0,up=2**([0,2,3,5,7,8,10,12][min(7,n)]/12),bend=BEND?up:1; // a dry click, clearest the first time, in the silence. eight of them climb from D to the next D, in minor
+  hiss(4600*bend,{len:.014,vol:n?.4:.5,q:.9,room:n?.7:1.1});tone(1250*bend,{len:.02,vol:n?.08:.1,type:'square',to:700*bend,room:n?.9:1.4});
+  if(n&&!BEND)clip('key',{vol:KEY*.5,rate:up,room:.4})||tone(293.66*up,{len:.13,vol:.06});
   for(let k=1;k<min(18,2**n);k++)hiss(rnd(6200,3800),{at:T+k*2**n*.0016/min(18,2**n)+.02,len:.008,vol:.09,q:3,room:.2}); // relays
  },
  dt=>{ // the first link is yours. it crosses the whole circle, someone answers, and after that there is no telling them apart
