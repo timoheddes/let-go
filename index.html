@@ -310,13 +310,13 @@ const SIGNS=[
     if(!up)ink+=hypot(x-l[0],y-l[1]);out.push([x,y,up?1:0,ink])}}}
  return out});
 const PATIENCE=5; // seconds the clay stays empty before anything is shown
-// writes one sign after the other beside the circle, each about as big as your own hand would have to make it
+// writes one sign after the other beside the circle, small enough that a copy, even a larger one, fits in a single mark
 function example(z){
  if(S.idle<PATIENCE){S.eg=null;return}
  if(!S.eg)S.eg={at:S.idle};
  let e=S.eg;const sign=SIGNS[(S.sign||0)%SIGNS.length],ink=sign[sign.length-1][3],lifts=sign.filter(p=>p[2]).length-1,
   r=R*.95,side=W-cx-r,below=H-WORDS-cy-r,wide=side>180,X=wide?r+side/2:0,Y=wide?0:r+below/2,
-  s=min(STROKE*1.08/ink,(wide?min(side*.7,H*.4):max(44,below*.8))/z),PACE=.3,LIFT=.22,write=ink*s/PACE+lifts*LIFT,t=S.idle-e.at;
+  s=min(STROKE*1.35/ink,(wide?min(side*.7,H*.4):max(44,below*.8))/z),PACE=.38,LIFT=.22,write=ink*s/PACE+lifts*LIFT,t=S.idle-e.at;
  if(t>write+2.6){S.sign=(S.sign||0)+1;S.eg={at:S.idle};return} // the next one, also when you pause again later
  g.globalAlpha=min(1,t*3)*clamp((write+2.2-t)/.8)*.9;g.strokeStyle='#fff3df';g.lineWidth=.009;g.lineCap=g.lineJoin='round';g.beginPath();
  let left=t,x=0,y=0,up=false;
@@ -340,7 +340,8 @@ function show(){
 const mark=m=>S.rings[S.age].marks.push(m);
 function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU);S.bits.push({x,y,vx:cos(a)*rnd(v),vy:sin(a)*rnd(v),l:rnd(.7,.3),c,s:rnd(.007,.002)})}}
 
-const SHAPES=14, STROKE=.62; // how many shapes fill the clay, and how far the hand travels for each
+const SHAPES=14, STROKE=.62, ROOM=2.2; // how many shapes fill the clay, how far the hand travels for each, and how many times further it may go to finish one
+const PAUSE=.65, SMALL=1.2; // seconds a lifted hand waits before its mark is pressed in: a full one, or a small one
 // the first age is one night: stars come out and wheel around the fire, the dark closes in, and while the stones hold the fire it gets light
 const STARS=[...Array(430)].map(()=>({a:rnd(TAU),u:random(),s:random()**3*2.1+1,b:rnd(1,.4)}));
 function night(dt){
@@ -470,16 +471,20 @@ const WORK=[
  },
  dt=>{ // whatever you scribble becomes the text, one mark for each press
   if(!ptr.down||ptr.fresh)S.lift=0;else if(S.lift)S.lift+=dt;S.sub=S.lift>.9?'Lift your hand.':'';
-  if(ptr.down&&ptr.fresh&&S.stroke.length){const q=S.stroke[S.stroke.length-1];if(hypot(ptr.wx-q[0],ptr.wy-q[1])>.22)S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
-  const s=S.stroke;
-  if(ptr.down&&!S.lift){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
-   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh)tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
-  if(S.len>STROKE){const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
+  const press=()=>{const s=S.stroke,xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),x0=(max(...xs)+min(...xs))/2,y0=(max(...ys)+min(...ys))/2,k=max(max(...xs)-min(...xs),max(...ys)-min(...ys))||1;
    const gl=s.map(p=>[(p[0]-x0)/k,(p[1]-y0)/k,p[2]]);S.glyphs.push(gl);
    const n=Math.ceil(gl.length/18);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
-   mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[];S.len=0;if(ptr.kbd)ptr.fresh=true;else S.lift=dt; // the space bar hand lifts by itself
-   
-   tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})} // and is pressed in where it lands
+   mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[];S.len=0;
+   tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})}; // and is pressed in where it lands
+  const last=S.glyphs.length===SHAPES-1,enough=()=>S.stroke.length>2&&S.len>STROKE*.25;
+  if(ptr.down&&ptr.fresh&&S.stroke.length&&min(...S.stroke.map(q=>hypot(ptr.wx-q[0],ptr.wy-q[1])))>.2){if(enough()&&!last)press();else S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
+  const s=S.stroke;S.rest=ptr.down?0:(S.rest||0)+dt;
+  if(ptr.down&&!S.lift){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
+   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh)tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
+  // the hand decides when a mark is done, by lifting. the last one ends under the hand, so there is something to let go of
+  if(ptr.kbd){if(S.len>STROKE){press();ptr.fresh=true}} // the space bar hand lifts by itself
+  else if(ptr.down){if(S.len>STROKE*(last?1:ROOM)){press();S.lift=dt}}
+  else if(enough()&&S.rest>(S.len>STROKE?PAUSE:SMALL))press();
   S.rings[3].marks.forEach(m=>m.f=min(1,m.f+dt*2.2));
  },
  dt=>{ // put your shoulder to the wheel. it is heavy, and halfway through it stops needing you
