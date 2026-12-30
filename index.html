@@ -177,9 +177,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','drag.mp3','motif.mp3','computers.mp3','steam.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','drag.mp3','motif.mp3','computers.mp3','steam.mp3','strike-ring.wav','key.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.25, DRAG=.2, MOTIF=.4, COMPUTERS=.35, STEAM=.7, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.25, DRAG=.2, MOTIF=.4, COMPUTERS=.35, KEY=.4, STEAM=.7, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -524,8 +524,9 @@ const WORK=[
  ()=>{ // one switch, then two, then four
   if(!ptr.hit)return;S.cold=false;const r=S.rings[5],n=r.n=(r.n??-1)+1,a=atan2(ptr.wy,ptr.wx);if(r.a0===undefined)r.a0=a;r.flash=S.t;
   for(let k=2**n-1;k<2**(n+1)-1&&k<255;k++){const s=floor(k/3);mark({c:(s%2?-1:1)*Math.ceil(s/2),row:k%3,b:S.t+(k-2**n)*.0016})}
-  S.p=(n+1)/8;const T=ac?ac.currentTime:0;hiss(4600,{len:.014,vol:n?.35:.5,q:.9,room:n?.2:1.1});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4}); // a click, clearest the first time
-  if(n)tone(SCALE[7+n%7],{len:.13,vol:.06,type:'square'});for(let k=1;k<min(18,2**n);k++)hiss(rnd(6200,3800),{at:T+k*2**n*.0016/min(18,2**n)+.02,len:.008,vol:.09,q:3,room:.2}); // relays
+  S.p=(n+1)/8;const T=ac?ac.currentTime:0; // a tap on a key, clearest the first time, in the silence
+  if(!clip('key',{vol:KEY*(n?.7:1),room:n?.4:1.2})){hiss(4600,{len:.014,vol:n?.35:.5,q:.9,room:n?.2:1.1});tone(n?1700:1250,{len:.02,vol:n?.05:.1,type:'square',to:700,room:n?.2:1.4});if(n)tone(SCALE[7+n%7],{len:.13,vol:.06,type:'square'})}
+  for(let k=1;k<min(18,2**n);k++)hiss(rnd(6200,3800),{at:T+k*2**n*.0016/min(18,2**n)+.02,len:.008,vol:.09,q:3,room:.2}); // relays
  },
  dt=>{ // the first link is yours. it crosses the whole circle, someone answers, and after that there is no telling them apart
   const L=S.links,add=(a,o)=>{L.push({a,b:a+rnd(PI*1.5,.5),t:0,k:rnd(.75,.1),...o});if(L.length>1&&L.length%4===1)tone(SCALE[8+floor(rnd(7))],{len:.22,vol:.03})};

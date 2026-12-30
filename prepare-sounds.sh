@@ -29,6 +29,8 @@ hit soil-7 Ground_digging 8.465 0.18 0.07 18
 hit seed-1 Seed_sow_1 0.010 0.15 0.08 15 "asetrate=47315,aresample=44100" # a second, softer tick follows at 0.25, left out
 hit seed-2 Seed_sow_2 0.007 0.15 0.08 16 "asetrate=44743,aresample=44100"
 
+hit key computer_key_tap 0 0.3 0.06 0
+
 # writing in clay: single drags, without the rumble and with less of the hiss at the top
 C="highpass=f=150,highpass=f=150,highshelf=f=4500:g=-13,lowpass=f=4000,volume=4dB,alimiter=limit=0.4:attack=1:release=25:level=0"
 hit write-1 writing_clay_1 0.235 0.50 0.12 26 "$C"
