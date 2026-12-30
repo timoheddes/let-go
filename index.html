@@ -938,7 +938,7 @@ function sign(dt){
  $('record').classList.toggle('told',S.told&&S.by>3); // not before the new name has been read
 }
 // and when nobody has moved for a while, the date goes too: the year, a pause, then the rest. once it has begun it finishes
-const ALONE=20, UNDATED=[[0,' of 202'],[.26,' of 20'],[.52,' of 2'],[.78,' of '],[2.3,' o'],[2.62,'']];
+const ALONE=10, UNDATED=[[0,' of 202'],[.26,' of 20'],[.52,' of 2'],[.78,' of '],[2.3,' o'],[2.62,'']];
 function undate(dt){
  if(S.chart.st<3||S.by<2.2)return;S.unseen+=dt;const t=S.unseen-ALONE;if(t<0)return;
  const left=calm?'':UNDATED.filter(u=>t>=u[0]).pop()[1],e=$('when');
@@ -946,7 +946,7 @@ function undate(dt){
  if(!left&&t>UNDATED[5][0]+5)S.lone=true;if(!left&&S.told)S.finished=true;
 }
 // there is no button to begin again. there is a fire, and it has not gone out completely
-const SIT=40; // seconds with the last image before the ember wakes by itself, if no hand has done it and the date has not gone by then
+const SIT=25; // seconds with the last image before the ember wakes by itself, if no hand has done it and the date has not gone by then
 function still(){if(S.told)return;S.told=true;reveal($('still'),'Somewhere, an ember still burns.',2500)}
 const HOMEWARD=2.6; // and then the seconds it takes to move back to the middle, alone in the dark
 const REKINDLE=4; // seconds you hold it before it burns
