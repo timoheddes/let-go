@@ -943,10 +943,10 @@ function undate(dt){
  if(S.chart.st<3||S.by<2.2)return;S.unseen+=dt;const t=S.unseen-ALONE;if(t<0)return;
  const left=calm?'':UNDATED.filter(u=>t>=u[0]).pop()[1],e=$('when');
  if(e.dataset.left!==left){e.dataset.left=left;const gone=document.createElement('span');gone.style.visibility='hidden';gone.textContent=DATE.slice(left.length);e.replaceChildren(left,gone)} // it keeps its place, so nothing around it moves
- if(!left&&t>UNDATED[5][0]+5)still();if(!left&&S.told)S.finished=true;
+ if(!left&&t>UNDATED[5][0]+5)S.lone=true;if(!left&&S.told)S.finished=true;
 }
 // there is no button to begin again. there is a fire, and it has not gone out completely
-const SIT=40; // seconds with the last image before words say so, if no hand has woken the ember and the date has not gone by then
+const SIT=40; // seconds with the last image before the ember wakes by itself, if no hand has done it and the date has not gone by then
 function still(){if(S.told)return;S.told=true;reveal($('still'),'Somewhere, an ember still burns.',2500)}
 const HOMEWARD=2.6; // and then the seconds it takes to move back to the middle, alone in the dark
 const REKINDLE=4; // seconds you hold it before it burns
@@ -958,10 +958,11 @@ function spark(){
 function rekindle(dt){
  if(S.chart?.st!==3){ptr.moved=false;return 0}
  if(S.home){S.home+=dt/(calm?.05:HOMEWARD);if(S.home>=1)restart();return 1}
- S.sat+=dt;if(S.sat>SIT)still();
- // the fire is out until a hand moves over the circle. then something in it sparks, and stays warm for as long as you are around
+ S.sat+=dt;if(S.sat>SIT)S.lone=true;
+ // the fire is out until a hand moves over the circle. then something in it sparks, and stays warm for as long as you are around.
+ // if no hand comes it sparks by itself (S.lone), and keeps glowing
  const over=ptr.kbd?ptr.space:ptr.moved&&hypot(ptr.wx,ptr.wy)<1.05;ptr.moved=false;S.flash+=dt;
- if(over||S.grip){if(S.warmth<=0&&S.glim<.3)spark();S.warmth=WARM}
+ if(over||S.grip||S.lone){if(S.warmth<=0&&S.glim<.3)spark();S.warmth=WARM}
  else{S.warmth-=dt;if(!ptr.kbd&&!ptr.touch&&hypot(ptr.wx,ptr.wy)>1.05)S.warmth=min(S.warmth,1.5)}
  S.glim=clamp(S.glim+(S.warmth>0?dt/.5:-dt/3));if(S.glim===1&&!S.grip)still(); // the words follow the spark
  S.near=!ptr.kbd&&ptr.seen&&hypot(ptr.wx,ptr.wy)<(ptr.touch?1.05:CLASP); // the whole circle for a finger, which would cover the fire
