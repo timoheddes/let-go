@@ -177,9 +177,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','chalk.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','drag.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.33, CHALK=.26, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.33, DRAG=.26, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -341,16 +341,16 @@ function show(){
 const mark=m=>S.rings[S.age].marks.push(m);
 function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU);S.bits.push({x,y,vx:cos(a)*rnd(v),vy:sin(a)*rnd(v),l:rnd(.7,.3),c,s:rnd(.007,.002)})}}
 
-// chalk under the hand: a short stroke where it lands, and if the line goes on, one long scratch that never ends.
+// wet clay under the hand: a short drag where it lands, and if the line goes on, one long drag that never ends.
 // your hand opens and closes it, and a faster one makes it louder and a little higher
-let chalk;
+let groove;
 function scratch(dt){
  const on=S.age===3&&S.phase==='play'&&ptr.down&&!S.lift,was=S.way,v=on&&was?min(2,hypot(ptr.wx-was[0],ptr.wy-was[1])/max(.001,dt)):0;
  S.way=on?[ptr.wx,ptr.wy]:null;S.line=on?(S.line||0)+dt:0;S.rub=on?lerp(S.rub||0,v,1-exp(-dt*(v>(S.rub||0)?22:12))):0;
- if(!ac||skipping||(!chalk&&!clips.chalk))return;
- if(!chalk){chalk={v:ac.createGain()};chalk.v.gain.value=0;chalk.s=endless(clips.chalk,.4);chalk.s.connect(chalk.v).connect(out);delete clips.chalk}
+ if(!ac||skipping||(!groove&&!clips.drag))return;
+ if(!groove){groove={v:ac.createGain()};groove.v.gain.value=0;groove.s=endless(clips.drag,.2);groove.s.connect(groove.v).connect(out);delete clips.drag}
  const open=clamp((S.line-.22)/.2)*clamp((S.rub-.03)/.12)*lerp(.55,1,clamp(S.rub/.9));
- level(chalk,CHALK*open,open?.03:.05);chalk.s.playbackRate.setTargetAtTime(lerp(.92,1.08,clamp(S.rub/1.2)),ac.currentTime,.08);
+ level(groove,DRAG*open,open?.03:.05);groove.s.playbackRate.setTargetAtTime(lerp(.92,1.08,clamp(S.rub/1.2)),ac.currentTime,.08);
 }
 const SHAPES=14, STROKE=.62, ROOM=2.2; // how many shapes fill the clay, how far the hand travels for each, and how many times further it may go to finish one
 const PAUSE=.65, SMALL=1.2; // seconds a lifted hand waits before its mark is pressed in: a full one, or a small one
@@ -504,7 +504,7 @@ const WORK=[
   if(ptr.down&&ptr.fresh&&S.stroke.length&&min(...S.stroke.map(q=>hypot(ptr.wx-q[0],ptr.wy-q[1])))>.2){if(enough()&&!last)press();else S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
   const s=S.stroke;S.rest=ptr.down?0:(S.rest||0)+dt;
   if(ptr.down&&!S.lift){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
-   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh&&!take('write',{vol:WRITE,room:.2,fall:.12}))tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(!chalk&&random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
+   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh&&!take('write',{vol:WRITE,room:.2,fall:.12}))tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(!groove&&random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
   // the hand decides when a mark is done, by lifting. the last one ends under the hand, so there is something to let go of
   if(ptr.kbd){if(S.len>STROKE){press();ptr.fresh=true}} // the space bar hand lifts by itself
   else if(ptr.down){if(S.len>STROKE*(last?1:ROOM)){press();S.lift=dt}}
