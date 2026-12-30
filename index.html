@@ -115,7 +115,7 @@ const BEYOND=[[5,'tomorrow','It builds a better version of itself.','',1],[4.4,'
 // how long the line after each age stays, in seconds. early ones need time to sink in
 const LINGER=[5.7,5.5,5.1,5.1,5,4.5,4.9,.4,.4];
 // and how long the promise before it stays. the gestures speed up, the words stay readable
-const PROMISE=[4.6,4.8,6,4.6,4.5,4.2,4.2,3.5,3];
+const PROMISE=[4.6,4.8,7.1,4.6,4.5,4.2,4.2,3.5,3];
 const MUSIC=5, FADE=[7.1,10.6], OURS=12.6; // seconds into the night: the words about the music begin, it fades once they can be read (they take 2.1), and whom it was for
 const STEP=3.2, FLASH=5, HUSH=11, NIGHT=12, SHAPE=14; // STEP: how much larger each generation is than the last
 
@@ -177,9 +177,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7,seed:2}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','grow.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.6, RAIN=.45, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -356,11 +356,10 @@ function night(dt){
 }
 // the third age is one season: bare earth, shoots behind the hand, and once you let go the field ripens by itself
 const SOIL='#6b4325', BEATS=8, BEAT=.6; // it grows to the beats of its sound, a small push after each
-// the recording has a beat every half second. they are played one by one, so they can come slower without sounding deeper.
-// they rise out of the ground: the first is hardly there, soft and dull, and from the fifth on they are themselves
+// one by one, so that they can rise out of the ground: the first is soft and dull, and from the fifth on they are themselves
 function sprout(){
- if(!ac||!clips.grow)return false;
- for(let k=0;k<BEATS;k++){const up=min(1,k/4);clip('grow',{at:ac.currentTime+.02+k*BEAT,from:k*.5,len:.5,vol:SPROUT*lerp(.35,1,up),rise:lerp(.05,.004,up),fall:.12,cut:up<1?lerp(350,1800,up):0,room:lerp(.9,.5,up)})}
+ if(!ac||!clips.sprout)return false;
+ for(let k=0;k<BEATS;k++){const up=min(1,k/4);clip('sprout',{at:ac.currentTime+.02+k*BEAT,from:k*BEAT,len:BEAT,vol:SPROUT*lerp(.35,1,up),rise:lerp(.05,.004,up),fall:.06,cut:up<1?lerp(350,1800,up):0,room:lerp(.9,.5,up)})}
  return true;
 }
 function season(dt){
@@ -370,7 +369,9 @@ function season(dt){
   S.rings[2].marks.forEach(m=>m.g=min(max(m.g,.5+.5*S.ripe),m.g+dt))}
  if(S.age>2)S.ripe=1;
  S.warm=lerp(S.warm,play?.2+.45*S.p:here?1:0,k(play?1:.8));
- if(!was&&S.ripe>0){const grows=sprout();if(!clip('breeze',{len:5,vol:BREEZE*(grows?.6:1),rise:1.2,fall:2.2,room:.6})){hiss(700,{len:3.4,vol:.1,q:.6,room:1.2});hiss(1500,{at:ac?ac.currentTime+.8:0,len:2.6,vol:.05,q:.6,room:1.2})}} // wind through the crop
+ if(!was&&S.ripe>0){ // rain, and the crop comes up in it. two beats of rain alone, and then the words, on the beat (see PROMISE)
+  if(S.phase==='give')S.t=1.1;sprout();
+  if(!clip('rain',{len:9,vol:RAIN,rise:1.4,fall:3,room:.4})){hiss(700,{len:3.4,vol:.1,q:.6,room:1.2});hiss(1500,{at:ac?ac.currentTime+.8:0,len:2.6,vol:.05,q:.6,room:1.2})}}
 }
 // the fourth age is close and quiet: everything else steps back while you press marks into wet clay. let go and it hardens
 const WET='#b08158', CRACKS=[...Array(11)].map((_,k)=>({a:(k+random())/11*TAU,o:random()<.5,l:rnd(.6,.25),j:[rnd(1,-1),rnd(1,-1),rnd(1,-1)]}));
@@ -568,7 +569,7 @@ function watch(dt){
 function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
- puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08});
+ puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);if(i!==2||!clip('settle',{vol:SETTLE,room:.6})){tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08})}
  S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after);
 }
 

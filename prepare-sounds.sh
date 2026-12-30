@@ -31,12 +31,14 @@ hit seed-2 Seed_sow_2 0.007 0.15 0.08 16 "asetrate=44743,aresample=44100"
 
 # long sounds: compressed. the game blends the loops (fire, drone) into themselves
 # name, recording, start, length, bits, clean-up
-long(){ ffmpeg -nostdin -v error -y -ss "$3" -t "$4" -i "sounds/$2.wav" -af "$6" -ar 44100 -c:a libmp3lame -b:a "$5" -map_metadata -1 -fflags +bitexact "audio/$1.mp3"; }
+long(){ case $2 in *.*) file=$2;; *) file=$2.wav;; esac; ffmpeg -nostdin -v error -y -ss "$3" -t "$4" -i "sounds/$file" -af "$6" -ar 44100 -c:a libmp3lame -b:a "$5" -map_metadata -1 -fflags +bitexact "audio/$1.mp3"; }
 long fire Fire_crackle 0.1 42 96k "volume=16dB,alimiter=limit=0.5:attack=1:release=40:level=0" &
 long drone Drone 0.2 75.7 64k "asetrate=47616,aresample=44100" & # 0.8% lower, so its D is the D of the game
 long gusts wind 0 16.7 96k "highpass=f=110,highpass=f=110" & # without the rumble of wind on the microphone
 long breeze wind2 10 20 96k "anull" &
 long wolf wolf 1.0 6.6 96k "highpass=f=120" &
-long grow Trees_grow 11.985 4.03 96k "volume=10dB" & # eight beats, half a second apart, four times over. the last time, which ends by itself
+long sprout Trees_grow_v2 4.797 4.803 96k "volume=14dB" & # the second half: eight beats, 0.6 seconds apart, with a roll at the end that leads on
+long settle Trees_grow_continue 0 4.745 96k "volume=11dB" & # four slow beats, twice as far apart
+long rain rain.mp3 20 10 96k "highpass=f=150" &
 long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
 wait
