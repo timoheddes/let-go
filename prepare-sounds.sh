@@ -39,6 +39,6 @@ long breeze wind2 10 20 96k "anull" &
 long wolf wolf 1.0 6.6 96k "highpass=f=120" &
 long sprout Trees_grow_v2 4.797 4.803 96k "volume=14dB" & # the second half: eight beats, 0.6 seconds apart, with a roll at the end that leads on
 long settle Trees_grow_continue 0 4.745 96k "volume=11dB" & # four slow beats, twice as far apart
-long rain rain.mp3 20 10 96k "highpass=f=150" &
+long rain rain.mp3 20 10 96k "highpass=f=150" & # from Pixabay, whose license allows this
 long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
 wait
