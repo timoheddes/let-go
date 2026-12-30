@@ -285,6 +285,47 @@ function script(t,T,end){
   X=wide?cx+r+side/2:cx,Y=wide?cy:cy+r+below/2,k=floor(t/T),q=t%T/T,u=min(1,q/end),a=u*TAU*4.5-PI/2,z=R*S.zoom;
  return{x:(X-w/2+w*(.1+.8*u)-w*.1*cos(a)-cx)/z,y:(Y-h/2*sin(a)*(.72+.28*sin(a*.31+k*2.1))-cy)/z,d:q<end,q}
 }
+// what idle hands see written: two drawings from cave walls, then signs people really wrote with, roughly from old to new.
+// strokes in hundredths of the mark, the ones starting with 1 are curves. each begins near where the last one ended,
+// or a copy of it would count as two marks
+const SIGNS=[
+ [[1,-40,-6,-20,-14,4,-11,18,-25,30,-32,42,-23,30,-19,23,-5,12,5,-12,5,-32,4,-40,-6],[0,-31,4,-34,42],[0,13,4,16,42],[1,29,-32,23,-46,8,-49,-3,-38]], // an ibex
+ [[1,-8,-32,-15,-39,-8,-46,-1,-39,-8,-32],[0,-8,-32,-8,8],[0,-24,46,-8,8,8,46],[0,-8,-20,32,-20],[1,20,-46,34,-20,20,6],[0,20,6,20,-46]], // a hunter
+ [[0,0,-46,0,46],[0,-46,0,46,0],[0,-32,-32,32,32],[0,32,-32,-32,32]], // Sumerian: star, sky
+ [[0,-50,6,-42,-8,-33,8,-25,-8,-17,8,-8,-8,0,8,8,-8,17,8,25,-8,33,8,42,-8,50,6]], // Egyptian: water
+ [[1,-18,46,8,24,20,-4,0,-46],[1,0,-46,-20,-4,-8,24,18,46]], // Indus valley: a fish. nobody can read it any more
+ [[0,0,-42,0,32],[0,-36,-12,-36,32,36,32],[0,36,-12,36,38]], // Chinese: mountain
+ [[0,40,-32,-40,0,40,32],[0,12,-46,12,46]], // Phoenician: ox, which became A
+ [[0,-38,40,-12,40],[1,-12,40,-30,18,-35,-8,-22,-34,0,-42,22,-34,35,-8,30,18,12,40],[0,12,40,38,40]], // Greek: omega
+ [[0,-14,-46,-14,46],[0,-14,-8,24,-42],[0,24,-18,-14,16]], // a rune: f, cattle
+ [[0,-32,-36,32,40],[1,6,4,26,-16,28,-38],[1,-14,-14,-28,8,-28,40]], // Hebrew: alef
+ [[1,18,-32,4,-44,-14,-34,-10,-18,16,-16,-14,-6,-30,16,-18,38,8,44,32,34]], // Arabic: ayn
+ [[1,0,4,-14,-12,-30,-6,-30,12,-14,16,0,4],[1,0,4,16,-12,32,-4,32,12,22,22],[0,0,-38,0,46],[0,-46,-38,46,-38]], // Devanagari: ka
+ [[1,4,-28,0,2,-16,28,-32,22,-36,0,-18,-28,10,-35,36,-14,34,14,10,36]], // Japanese: no
+].map(sign=>{ // to short steps of [x, y, begins a stroke, ink so far]
+ let ink=0;const out=[];
+ for(const[bent,...v]of sign){const p=[];for(let k=0;k<v.length;k+=2)p.push([v[k]/100,v[k+1]/100]);
+  for(let k=0;k<p.length-1;k++){const a=p[k-1]||p[k],b=p[k],c=p[k+1],d=p[k+2]||c;
+   for(let j=k?1:0;j<=12;j++){const t=j/12,q=n=>bent?.5*(2*b[n]+(c[n]-a[n])*t+(2*a[n]-5*b[n]+4*c[n]-d[n])*t*t+(3*b[n]-a[n]-3*c[n]+d[n])*t*t*t):lerp(b[n],c[n],t),x=q(0),y=q(1),l=out[out.length-1],up=!k&&!j;
+    if(!up)ink+=hypot(x-l[0],y-l[1]);out.push([x,y,up?1:0,ink])}}}
+ return out});
+const PATIENCE=5; // seconds the clay stays empty before anything is shown
+// writes one sign after the other beside the circle, each about as big as your own hand would have to make it
+function example(z){
+ if(S.idle<PATIENCE){S.eg=null;return}
+ if(!S.eg)S.eg={at:S.idle};
+ let e=S.eg;const sign=SIGNS[(S.sign||0)%SIGNS.length],ink=sign[sign.length-1][3],lifts=sign.filter(p=>p[2]).length-1,
+  r=R*.95,side=W-cx-r,below=H-WORDS-cy-r,wide=side>180,X=wide?r+side/2:0,Y=wide?0:r+below/2,
+  s=min(STROKE*1.08/ink,(wide?min(side*.7,H*.4):max(44,below*.8))/z),PACE=.3,LIFT=.22,write=ink*s/PACE+lifts*LIFT,t=S.idle-e.at;
+ if(t>write+2.6){S.sign=(S.sign||0)+1;S.eg={at:S.idle};return} // the next one, also when you pause again later
+ g.globalAlpha=min(1,t*3)*clamp((write+2.2-t)/.8)*.9;g.strokeStyle='#fff3df';g.lineWidth=.009;g.lineCap=g.lineJoin='round';g.beginPath();
+ let left=t,x=0,y=0,up=false;
+ for(let k=0;k<sign.length;k++){const p=sign[k],l=sign[k-1],px=X/z+p[0]*s,py=Y/z+p[1]*s;
+  if(p[2]){if(l){const q=ease(clamp(left/LIFT));left-=LIFT;if(left<0){x=lerp(x,px,q);y=lerp(y,py,q);up=true;break}}g.moveTo(px,py);x=px;y=py;continue}
+  const d=(p[3]-l[3])*s/PACE,q=d?min(1,left/d):1;x=lerp(x,px,q);y=lerp(y,py,q);g.lineTo(x,y);left-=d;if(left<0)break}
+ g.stroke();
+ g.globalAlpha*=clamp((write+.7-t)/.5);g.lineWidth=2/z;g.beginPath();g.arc(x,y,(up?17:11)/z,0,TAU);g.stroke();g.globalAlpha=1;
+}
 // a hint for idle hands, and the hand of anyone playing with the space bar
 function show(){
  const i=S.age,t=S.t,at=(a,r,d=true)=>({x:cos(a)*r,y:sin(a)*r,d});
@@ -887,10 +928,7 @@ function disc(shrink){
     if(h>.12){g.globalAlpha=al*(1-h);g.beginPath();g.arc(S.cur.x,S.cur.y,(8+44*(h-.12))/z,0,TAU);g.stroke()}}g.globalAlpha=1}
   else{const q=S.age===1?show():{x:P(-.75,mid(S.age))[0],y:P(-.75,mid(S.age))[1]};g.strokeStyle=g.fillStyle=S.age===6?AGES[6].mark:'#fff';g.lineWidth=2.5/z;g.globalAlpha=.95;g.beginPath();g.arc(q.x,q.y,(h<.22?8:14)/z,0,TAU);h<.22?g.fill():g.stroke();
   if(h>.12){g.globalAlpha=(1-h)*.9;g.beginPath();g.arc(q.x,q.y,(8+44*(h-.12))/z,0,TAU);g.stroke()}g.globalAlpha=1}}
- else if(S.phase==='play'&&S.idle>1.6&&!ptr.kbd&&S.age===3){ // it writes a line, then the line fades and it writes another
-  const T=3.8,end=.72,t=S.idle-1.6,p=script(t,T,end),t0=t-t%T;g.globalAlpha=clamp((1-p.q)/.14)*.9;g.strokeStyle='#fff3df';g.lineWidth=.009;g.beginPath();
-  for(let v=0,n=0;v<min(t%T,T*end);v+=.02){const o=script(t0+v,T,end);n++?g.lineTo(o.x,o.y):g.moveTo(o.x,o.y)}g.stroke();
-  g.lineWidth=2/z;g.beginPath();g.arc(p.x,p.y,11/z,0,TAU);g.stroke();g.globalAlpha=1}
+ else if(S.phase==='play'&&!ptr.kbd&&S.age===3)example(z);
  else if(S.phase==='play'&&S.idle>1.6&&!ptr.kbd&&S.age<6){const s=show();g.globalAlpha=clamp(S.idle-1.6)*.9;g.strokeStyle='#fff';g.lineWidth=2/z;g.beginPath();g.arc(s.x,s.y,(s.d?11:17)/z,0,TAU);g.stroke();g.globalAlpha=1}
  you(z);
  g.restore();
