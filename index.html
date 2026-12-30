@@ -177,9 +177,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','drag.mp3','motif.mp3','computers.mp3','drum.mp3','steam.mp3','gears.mp3','strike-ring.wav','key.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','drag.mp3','pluck.mp3','motif.mp3','computers.mp3','drum.mp3','steam.mp3','gears.mp3','strike-ring.wav','key.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.25, DRAG=.2, MOTIF=.4, COMPUTERS=.35, DRUM=.6, KEY=.4, STEAM=.7, GEARS=.62, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.25, DRAG=.2, PLUCK=.4, MOTIF=.4, COMPUTERS=.35, DRUM=.6, KEY=.4, STEAM=.7, GEARS=.62, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -355,6 +355,7 @@ function scratch(dt){
  const open=clamp((S.line-.22)/.2)*clamp((S.rub-.03)/.12)*lerp(.55,1,clamp(S.rub/.9));
  level(groove,DRAG*open,open?.03:.05);groove.s.playbackRate.setTargetAtTime(lerp(.92,1.08,clamp(S.rub/1.2)),ac.currentTime,.08);
 }
+const CLIMB=[0,4,9,12,16,21,24,21,16,12,9,4,0,-3]; // a note for every mark, in semitones from the F of the recording: F A D F A D F, and back down to end on D
 const SHAPES=14, STROKE=.62, ROOM=2.2; // how many shapes fill the clay, how far the hand travels for each, and how many times further it may go to finish one
 const PAUSE=.65, SMALL=1.2; // seconds a lifted hand waits before its mark is pressed in: a full one, or a small one
 // the first age is one night: stars come out and wheel around the fire, the dark closes in, and while the stones hold the fire it gets light
@@ -510,7 +511,7 @@ const WORK=[
    const gl=s.map(p=>[(p[0]-x0)/k,(p[1]-y0)/k,p[2]]);S.glyphs.push(gl);
    const n=Math.ceil(gl.length/18);S.lite.push(gl.filter((p,k)=>p[2]||k%n===0||k===gl.length-1));
    mark({gl,a:S.glyphs.length/SHAPES*TAU-PI/2,from:[x0,y0,k],f:0});S.p=S.glyphs.length/SHAPES;S.stroke=[];S.len=0;
-   tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})}; // and is pressed in where it lands
+   clip('pluck',{vol:PLUCK,rate:2**(CLIMB[(S.glyphs.length-1)%SHAPES]/12),rise:.002,fall:.1,room:.7})||tone(SCALE[5+S.glyphs.length%5],{len:.9,vol:.05,room:1.1});tone(105,{at:ac?ac.currentTime+.38:0,len:.12,vol:.16,to:60,room:.2});hiss(420,{at:ac?ac.currentTime+.38:0,len:.1,vol:.1,q:.8,room:.2})}; // and is pressed in where it lands
   const last=S.glyphs.length===SHAPES-1,enough=()=>S.stroke.length>2&&S.len>STROKE*.25;
   if(ptr.down&&ptr.fresh&&S.stroke.length&&min(...S.stroke.map(q=>hypot(ptr.wx-q[0],ptr.wy-q[1])))>.2){if(enough()&&!last)press();else S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
   const s=S.stroke;S.rest=ptr.down?0:(S.rest||0)+dt;

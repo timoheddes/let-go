@@ -52,6 +52,7 @@ long motif writing_repeat_motif 0 4.8 96k "volume=10dB" & # D A F E, one every 1
 long computers computers_motif 0 4.8 96k "anull" & # the same four notes, each twice, one every 0.6 seconds
 long gears gears-spinning.mp3 0.42 6.4415 96k "highpass=f=80,volume=-6dB" & # from Pixabay too. the length makes the loop repeat in its own rhythm (see endless)
 long drum Computer_drum_repeat 0 4.8 96k "anull" & # as long as the computers motif, and made to start together with it
+long pluck Clay_writing_pluck 0.012 2.38 96k "volume=12dB" & # an F
 long steam steam_2 0 4.8 96k "highpass=f=150,volume=18dB,afade=t=out:st=3.8:d=1" &
 long rain rain.mp3 20 10 96k "highpass=f=150" & # from Pixabay, whose license allows this
 # one line without end: the steady middles of the drags in all three takes, at the same level, blended into each other.
