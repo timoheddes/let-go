@@ -47,6 +47,8 @@ long wolf wolf 1.0 6.6 96k "highpass=f=120" &
 long sprout Trees_grow_v2 4.797 4.803 96k "volume=14dB" & # the second half: eight beats, 0.6 seconds apart, with a roll at the end that leads on
 long settle Trees_grow_continue 0 4.745 96k "volume=11dB" & # four slow beats, twice as far apart
 long rain rain.mp3 20 10 96k "highpass=f=150" & # from Pixabay, whose license allows this
-long chalk Writing_long 0.2 6.7 96k "highpass=f=90,volume=24dB" &
+# one line without end: the two strokes in the recording, brought to the same level and joined without the pause between them
+ffmpeg -nostdin -v error -y -i sounds/Writing_long.wav -filter_complex "[0]highpass=f=110,highpass=f=110,asplit[a][b];[a]atrim=1:3.2,asetpts=N/SR/TB,volume=29dB[c];[b]atrim=4:6.95,asetpts=N/SR/TB,volume=25dB[d];[c][d]acrossfade=d=0.3:c1=qsin:c2=qsin" \
+ -ar 44100 -c:a libmp3lame -b:a 96k -map_metadata -1 -fflags +bitexact audio/chalk.mp3 &
 long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
 wait
