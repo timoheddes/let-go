@@ -233,7 +233,8 @@ function hiss(f,{at=0,len=.06,vol=.1,q=2,room=.3,rise=0}={}){
 const VOICE=[
  t=>{tone(62,{at:t,len:.5,vol:.32,to:40});tone(58,{at:t+.26,len:.4,vol:.18,to:38})},
  t=>hiss(1900,{at:t,len:.05,vol:.3,q:7,room:.8}),
- (t,n)=>tone(SCALE[2+[0,2,1,3][n%4]],{at:t,len:.9,vol:.09,type:'triangle'}),
+ (t,n)=>{const first=n<4,up=!n?.03:.003; // her four slow beats: they start with the words, then step back but stay. a little of them still reaches the clay
+  const was=soft;soft=lerp(soft,1,.27);if(!clip('settle',{at:t,from:[0,1.18,2.4,3.58][n%4],len:1.15,vol:SETTLE*(first?1:.6),rise:up,fall:.15,room:.6})){soft=was;tone(SCALE[2+[0,2,1,3][n%4]],{at:t,len:.9,vol:.09,type:'triangle'})}soft=was},
  (t,n)=>tone(SCALE[5+[0,3,2,1,2][n%5]],{at:t,len:.6,vol:.05}),
  (t,n)=>{hiss(n%4?620:260,{at:t,len:.09,vol:.2,q:4})},
  (t,n)=>tone(SCALE[7+[0,2,1,4,3][n%5]],{at:t,len:.09,vol:.022,type:'square'}),
@@ -270,7 +271,7 @@ function beats(){
  if(S.go<.5||S.phase==='beyond')return;const now=ac.currentTime,quiet=['title','silence','end','fade','record'].includes(S.phase);
  if(!fire&&random()<.10+S.heat*.16)hiss(rnd(5200,1300),{len:rnd(.035,.008),vol:rnd(.12,.02)*(S.heat+.1)*near,q:1.4});
  if(quiet)return;
- AGES.forEach((_,i)=>{if(!S.rings[i].vel)return;const per=2.9*.67**i;
+ AGES.forEach((_,i)=>{if(!S.rings[i].vel)return;const per=i===2?1.2:2.9*.67**i; // the field keeps the time of its recording: two beats of the growing
   let b=beatAt[i]||(beatAt[i]={t:now+.05,n:0});if(b.t<now-.3)b.t=now+.02+i*.07;
   soft=1-.88*S.hush;while(b.t<now+.16){VOICE[i](b.t,b.n++);b.t+=per}soft=1}); // the other ages play from further away while you write
 }
@@ -569,7 +570,7 @@ function watch(dt){
 function give(){ // the hand opens and the ring takes over
  const i=S.age,r=S.rings[i];r.time=S.clock-S.lastT;S.lastT=S.clock;
  r.vel=(i%2?-1:1)*.028*1.42**i*(calm?.25:1);if(i===4)r.vel=(r.spin||1)*.16*(calm?.25:1);
- puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);if(i!==2||!clip('settle',{vol:SETTLE,rise:.03,room:.6})){tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08})}
+ puff(S.cur.x,S.cur.y,AGES[i].mark,16,.5);if(i!==2||!clips.settle){tone(SCALE[2+i],{len:2.4,vol:.12,type:'triangle'});tone(SCALE[4+i],{len:2.8,vol:.08})}
  S.phase='after';S.t=0;if(AGES[i].after)say('','',AGES[i].after);
 }
 
