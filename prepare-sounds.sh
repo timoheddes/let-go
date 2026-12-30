@@ -29,6 +29,13 @@ hit soil-7 Ground_digging 8.465 0.18 0.07 18
 hit seed-1 Seed_sow_1 0.010 0.15 0.08 15 "asetrate=47315,aresample=44100" # a second, softer tick follows at 0.25, left out
 hit seed-2 Seed_sow_2 0.007 0.15 0.08 16 "asetrate=44743,aresample=44100"
 
+# chalk, without the rumble under it. the tap at the start is far louder than the scratch after it, so it is held back while the scratch comes up
+C="highpass=f=110,highpass=f=110,alimiter=level_in=18:limit=0.4:attack=1:release=25:level=0"
+hit write-1 Writing_short_1 0     0.45 0.12 0 "$C"
+hit write-2 Writing_short_2 0.040 0.55 0.12 0 "$C"
+hit write-3 Writing_short_3 0     0.60 0.12 0 "$C"
+hit write-4 Writing_short_4 0     0.44 0.12 0 "$C"
+
 # long sounds: compressed. the game blends the loops (fire, drone) into themselves
 # name, recording, start, length, bits, clean-up
 long(){ case $2 in *.*) file=$2;; *) file=$2.wav;; esac; ffmpeg -nostdin -v error -y -ss "$3" -t "$4" -i "sounds/$file" -af "$6" -ar 44100 -c:a libmp3lame -b:a "$5" -map_metadata -1 -fflags +bitexact "audio/$1.mp3"; }
@@ -40,5 +47,6 @@ long wolf wolf 1.0 6.6 96k "highpass=f=120" &
 long sprout Trees_grow_v2 4.797 4.803 96k "volume=14dB" & # the second half: eight beats, 0.6 seconds apart, with a roll at the end that leads on
 long settle Trees_grow_continue 0 4.745 96k "volume=11dB" & # four slow beats, twice as far apart
 long rain rain.mp3 20 10 96k "highpass=f=150" & # from Pixabay, whose license allows this
+long chalk Writing_long 0.2 6.7 96k "highpass=f=90,volume=24dB" &
 long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
 wait

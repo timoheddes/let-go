@@ -177,9 +177,9 @@ function wipe(){said='';for(const e of LINES.map($)){clearTimeout(e.timer);e.wan
 
 /* ---------- sound ---------- */
 // recordings by Eileen, made ready by prepare-sounds.sh. where one is missing or not loaded yet, a generated sound plays instead
-const VARIANTS={stone:5,strike:4,soil:7,seed:2}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
+const VARIANTS={stone:5,strike:4,soil:7,seed:2,write:4}, FILES=['drone.mp3','fire.mp3','gusts.mp3','wolf.mp3','birds.mp3','breeze.mp3','sprout.mp3','settle.mp3','rain.mp3','chalk.mp3','strike-ring.wav',...Object.entries(VARIANTS).flatMap(([n,k])=>[...Array(k)].map((_,i)=>n+'-'+(i+1)+'.wav'))];
 // how loud each recording plays, and where in 'gusts' each gust begins
-const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
+const DRONE=6, FIRE=.3, WOLF=.5, BIRDS=.5, BREEZE=.4, SPROUT=.85, SETTLE=.5, RAIN=.17, WRITE=.5, CHALK=.12, GUST=2.5, STRIKE=.8, SOILS=.12, SEED=.4, STONE=.45, GUSTS=[.1,2.6,5,11];
 const clips={}, coming=FILES.map(f=>[f.split('.')[0],fetch('audio/'+f).then(q=>q.ok?q.arrayBuffer():null).catch(()=>null)]);
 let skipping=false,soft=1,ac,out,wet,noise,muted=false,drone,riser,song,fire,lastTake={},beatAt=[];
 const SCALE=[73.42,110,146.83,174.61,220,293.66,349.23,440,587.33,698.46,880,1174.66,1396.9,1760,2349,2793];
@@ -265,7 +265,10 @@ function lullaby(){
   if(f){tone(f,{at:q.t,len:1.7,vol:.075,type:'triangle',room:1.1,bus:song});tone(f*2,{at:q.t,len:.7,vol:.016,room:1.1,bus:song})}
   if(n%4===0)tone(BASS[n/4%4],{at:q.t,len:2.6,vol:.1,type:'triangle',room:.6,bus:song});q.t+=NOTE}
 }
+const LONG=/[?&]long/.test(location.search); // to compare: the long chalk recording in the background of the writing
+let chalk;
 function beats(){
+ if(LONG&&ac&&(chalk||clips.chalk)){if(!chalk){chalk={v:ac.createGain()};chalk.v.gain.value=0;endless(clips.chalk,1).connect(chalk.v).connect(out)}level(chalk,S.age===3&&S.phase==='play'&&S.glyphs.length+S.stroke.length?CHALK:0,.8)}
  if(!ac||ac.state!=='running')return;const near=S.phase==='play'||S.phase==='rush'?max(.12,1-S.age*.13):1.1; // the fire: further away with every age
  if(fire)level(fire,S.go<.5||S.phase==='beyond'?0:FIRE*(S.heat+.1)*min(1,S.heat*8)*near,S.go<.5||S.phase==='beyond'?.08:.4);
  if(S.go<.5||S.phase==='beyond')return;const now=ac.currentTime,quiet=['title','silence','end','fade','record'].includes(S.phase);
@@ -341,6 +344,16 @@ function show(){
 const mark=m=>S.rings[S.age].marks.push(m);
 function puff(x,y,c,n=6,v=.25){if(calm)n=2;for(let k=0;k<n;k++){const a=rnd(TAU);S.bits.push({x,y,vx:cos(a)*rnd(v),vy:sin(a)*rnd(v),l:rnd(.7,.3),c,s:rnd(.007,.002)})}}
 
+// chalk under the hand: a tap where it lands and at every sharp turn, and in between only the scratching, for as long as it moves
+function scratch(began,dx,dy){
+ const d=hypot(dx,dy)||1,was=S.way,gap=S.t-(S.scratched??-9),speed=clamp(d/max(.012,S.t-(S.moved??0)));S.moved=S.t;dx/=d;dy/=d;
+ const turn=!began&&was&&S.t-(S.tapped??-9)>.12&&(dx*was[0]+dy*was[1])/(hypot(...was)||1)<.25;
+ S.way=began?null:turn||!was?[dx,dy]:[lerp(was[0],dx,.35),lerp(was[1],dy,.35)];
+ if(!clips['write-1']){if(began)tone(130,{len:.1,vol:.12,to:70,room:.2});if(random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15});return}
+ const vol=WRITE*lerp(.6,1,speed);
+ if(began||turn){S.tapped=S.t;take('write',{vol:began?WRITE:vol*.8,room:.2,fall:.1})}else if(gap>.26)take('write',{from:.07,len:.38,vol:vol*.8,rise:.06,fall:.16,room:.2});else return;
+ S.scratched=S.t;
+}
 const SHAPES=14, STROKE=.62, ROOM=2.2; // how many shapes fill the clay, how far the hand travels for each, and how many times further it may go to finish one
 const PAUSE=.65, SMALL=1.2; // seconds a lifted hand waits before its mark is pressed in: a full one, or a small one
 // the first age is one night: stars come out and wheel around the fire, the dark closes in, and while the stones hold the fire it gets light
@@ -492,7 +505,7 @@ const WORK=[
   if(ptr.down&&ptr.fresh&&S.stroke.length&&min(...S.stroke.map(q=>hypot(ptr.wx-q[0],ptr.wy-q[1])))>.2){if(enough()&&!last)press();else S.stroke=[]} // begun again somewhere else: a new mark, or both would shrink to dots
   const s=S.stroke;S.rest=ptr.down?0:(S.rest||0)+dt;
   if(ptr.down&&!S.lift){const q=s[s.length-1],x=ptr.wx,y=ptr.wy,d=q?hypot(x-q[0],y-q[1]):1;
-   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);if(ptr.fresh)tone(130,{len:.1,vol:.12,to:70,room:.2});ptr.fresh=false;if(random()<.5)hiss(rnd(620,340),{len:.11,vol:.09,q:.9,room:.15})}}
+   if(d>.008){if(q&&!ptr.fresh)S.len+=d;s.push([x,y,ptr.fresh?1:0]);scratch(ptr.fresh,q?x-q[0]:0,q?y-q[1]:0);ptr.fresh=false}}
   // the hand decides when a mark is done, by lifting. the last one ends under the hand, so there is something to let go of
   if(ptr.kbd){if(S.len>STROKE){press();ptr.fresh=true}} // the space bar hand lifts by itself
   else if(ptr.down){if(S.len>STROKE*(last?1:ROOM)){press();S.lift=dt}}
@@ -540,7 +553,7 @@ function copy(n){while(S.copies.length<n){const k=S.copies.length,G=S.lite;
  S.copies.push({gl:G[k%max(1,G.length)],a:k*2.39996,r:lerp(.17,.93,Math.sqrt((k*.41421356)%1)),s:.06})}}
 
 function begin(i){
- S.phase='play';S.age=i;S.t=0;S.p=0;S.sub='';S.idle=0;ptr.fresh=true;S.lastA=null;
+ S.phase='play';S.age=i;S.t=0;S.p=0;S.scratched=S.tapped=-9;S.moved=0;S.way=null;S.sub='';S.idle=0;ptr.fresh=true;S.lastA=null;
  if(i===1)S.rings[1].marks=Array.from({length:11},(_,k)=>({a:(k+rnd(.15,-.15))/11*TAU-1.2,hit:0,chips:[],sh:Array.from({length:8},()=>rnd(1.1,.8))}));
  const a=AGES[i];if(i===5)S.cold=true;face(i>4);say(a.when,a.verb,'');
 }
