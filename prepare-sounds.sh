@@ -37,5 +37,6 @@ long drone Drone 0.2 75.7 64k "asetrate=47616,aresample=44100" & # 0.8% lower, s
 long gusts wind 0 16.7 96k "highpass=f=110,highpass=f=110" & # without the rumble of wind on the microphone
 long breeze wind2 10 20 96k "anull" &
 long wolf wolf 1.0 6.6 96k "highpass=f=120" &
+long grow Trees_grow 11.985 4.03 96k "volume=10dB" & # eight beats, half a second apart, four times over. the last time, which ends by itself
 long birds birds 5.2 8.8 96k "highpass=f=700,highpass=f=700" &
 wait
